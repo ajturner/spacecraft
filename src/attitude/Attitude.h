@@ -131,16 +131,16 @@ public:
     bool IsIntegrateable();
 private:
     /*! pointer to the right-hand side dynamics equation */
-    odeFunctor m_AttDynEqFuncPtr;
+    odeFunctor m_AttDynEqFuncPtr = NULL;
     
     /*! Conversion function for converting from the integrated states to a Rotation and Angular Velocity. */
-    IntegratedAttitudeStateConversionFunction m_AttitudeStateConversionFunction;
+    IntegratedAttitudeStateConversionFunction m_AttitudeStateConversionFunction = NULL;
     
     /*! Pointer to the propagator */
     Propagator *m_pPropagator;
 
     /*! \brief Is the attitude integrateable? (true if it is, false if is not) */
-    bool m_Integrateable;
+    bool m_Integrateable = false;
     
 // ***************************** 
 // ********* Physical ********** 

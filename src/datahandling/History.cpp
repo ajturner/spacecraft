@@ -42,7 +42,7 @@ vector<ssfTime>::difference_type History::AppendHistory(const vector<ssfTime> &_
     vector<ssfTime>::const_iterator iter;
     
     // Determine if there is already a time history that overlaps with the appending time
-    vector<ssfTime>::iterator replacementTime = std::find_if(m_TimeHistory.begin(), m_TimeHistory.end(), bind2nd(greater_equal<ssfTime>(), *(_appendTime.begin())));
+    vector<ssfTime>::iterator replacementTime = std::find_if(m_TimeHistory.begin(), m_TimeHistory.end(), [&](const ssfTime& t) { return t >= *(_appendTime.begin()); });   // std::bind2nd was removed in C++17
     vector<ssfTime>::difference_type retDistance = 0;
 
     // If there is an overlap, delete the times following the overlap point.
@@ -84,7 +84,7 @@ Matrix History::GetHistory()
 vector<ssfTime>::difference_type  History::GetState(const ssfTime& _requestedTime)
 {
     // Find the nearest (lower) corresponding time point
-    vector<ssfTime>::iterator nearestTimeIterator = find_if(m_TimeHistory.begin(), m_TimeHistory.end(), bind2nd(greater_equal<ssfTime>(), _requestedTime));
+    vector<ssfTime>::iterator nearestTimeIterator = find_if(m_TimeHistory.begin(), m_TimeHistory.end(), [&](const ssfTime& t) { return t >= _requestedTime; });   // std::bind2nd was removed in C++17
     // Store the distance from the first matching data point to the end
     vector<ssfTime>::difference_type nearestTimeIndex = distance(m_TimeHistory.begin(), nearestTimeIterator);
 

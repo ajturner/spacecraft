@@ -117,11 +117,13 @@ public:
         */
     Vector GetAngularVelocity() const;
         
-    /*! \brief Calculates the rotation from the current attitude state to the specified orbit reference frame.
+    /*! \brief Calculates the rotation between the body frame and the orbital (LVLH) frame of the given orbit.
         *
-        * \todo Implement algorithm.
-        * @param _orbState orbit state to use for specifying the reference orbital frame.
-        * @return Rotation from current attitude frame to orbital frame.
+        * The orbital frame follows Hughes: \f$\hat{o}_3\f$ toward nadir, \f$\hat{o}_2\f$ along the negative
+        * orbit normal and \f$\hat{o}_1 = \hat{o}_2\times\hat{o}_3\f$. The result is the passive rotation
+        * \f$R^{BO}\f$ (orbital to body); its third column is the nadir direction in body axes.
+        * @param _orbState orbit state (inertial position and velocity) that defines the orbital frame.
+        * @return Rotation \f$R^{BO}\f$.
         */
     Rotation GetRotation2Orbital(const OrbitState& _orbState) const;
     
