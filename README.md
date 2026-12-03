@@ -41,8 +41,9 @@ Each test compares the framework with a published value or a closed-form solutio
 | Gravity, solar pressure, third body | Closed-form accelerations | `test_environment` |
 | Gravity-gradient torque | Zero for aligned or spherical bodies; pitch-offset torque formula | `test_environment` |
 | Tilted dipole magnetic field | 1/r³ scaling and the dipole field identities | `test_environment` |
+| State histories | Exact and interpolated lookups of stored orbit and attitude states | `test_history` |
 
-CI also runs every test with AddressSanitizer and UndefinedBehaviorSanitizer.
+CI also runs every test with AddressSanitizer, UndefinedBehaviorSanitizer and standard-library assertions.
 
 ## Limits
 
@@ -66,7 +67,8 @@ The full list is in the commit messages. In short:
 - **Time:** sidereal time used the wrong epoch, and calendar dates could be off by one hour.
 - **Rotations:** the axis-angle conversions were wrong, and Euler-angle extraction was a stub.
 - **Environment models:** drag was always zero (integer division `-1/2`). The gravity-gradient torque used the wrong orbital frame. The magnetic field was about 10⁷ times too large. The solar-pressure and third-body models did not compile.
-- **Memory:** fixed undefined behavior from missing virtual destructors, uninitialized members and unsafe pointer ownership.
+- **State histories:** interpolation used the points after the requested time instead of around it, and read past the end of the stored data.
+- **Memory:** fixed undefined behavior from missing virtual destructors, uninitialized members, unsafe pointer ownership and use-after-free.
 - **Missing files:** `SimpleAerodynamicDisturbances.h` was missing from the SourceForge import. It has been reconstructed. Two examples that depend on other missing code are in `src/test/archive/` and are not built.
 
 ## Layout

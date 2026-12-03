@@ -7,10 +7,19 @@
 #include "orbitstaterep/PositionVelocity.h"
 #include "orbitframes/OrbitFrameIJK.h"
 
-/* Position moves linearly in time: r = (100 t, -50 t, 7000), v = (100, -50, 0). */
-static Vector LinearState(double t)
+/* Quadratic in time, so only the correct pair of bracketing points gives the expected
+ * linear-interpolation value (linear data would be reproduced by any pair). */
+static Vector QuadraticState(double t)
 {
-    return MakeVector({100.0 * t, -50.0 * t, 7000.0, 100.0, -50.0, 0.0});
+    return MakeVector({t * t, -50.0 * t, 7000.0, 2.0 * t, -50.0, 0.0});
+}
+
+/* Linear interpolation of QuadraticState between stored times t0 and t1. */
+static Vector Lerp(double t, double t0, double t1)
+{
+    Vector a = QuadraticState(t0), b = QuadraticState(t1);
+    const double f = (t - t0) / (t1 - t0);
+    return a + f * (b - a);
 }
 
 static OrbitHistory MakeOrbitHistory()
@@ -21,7 +30,7 @@ static OrbitHistory MakeOrbitHistory()
     OrbitFrameIJK frame;
     OrbitState state(&rep, &frame);
     for (int k = 0; k <= 10; ++k) {
-        state.GetStateRepresentation()->SetPositionVelocity(LinearState(10.0 * k));
+        state.GetStateRepresentation()->SetPositionVelocity(QuadraticState(10.0 * k));
         history.AppendHistory(ssfTime(10.0 * k), state);
     }
     return history;
@@ -33,19 +42,20 @@ TEST(Orbit_history_exact_and_interpolated_lookup)
     // Exact stored times, including the first and the last (the last read past the end in 2003).
     for (double t : {0.0, 40.0, 100.0}) {
         Vector pv = history.GetState(ssfTime(t)).GetStateRepresentation()->GetPositionVelocity();
-        CHECK(MaxAbsDiff(pv, LinearState(t)) < 1e-12);
+        CHECK(MaxAbsDiff(pv, QuadraticState(t)) < 1e-12);
     }
-    // Between stored times: linear data is reproduced exactly by linear interpolation.
+    // Between stored times: interpolate between the two points around the requested time.
     // (In 2003 the two points were taken from after the requested time.)
-    for (double t : {3.0, 45.5, 99.0}) {
-        Vector pv = history.GetState(ssfTime(t)).GetStateRepresentation()->GetPositionVelocity();
-        CHECK(MaxAbsDiff(pv, LinearState(t)) < 1e-9);
+    const double cases[][3] = {{3.0, 0.0, 10.0}, {45.5, 40.0, 50.0}, {99.0, 90.0, 100.0}};
+    for (const auto& c : cases) {
+        Vector pv = history.GetState(ssfTime(c[0])).GetStateRepresentation()->GetPositionVelocity();
+        CHECK(MaxAbsDiff(pv, Lerp(c[0], c[1], c[2])) < 1e-9);
     }
-    // Outside the stored interval the end interval is extrapolated.
+    // Outside the stored interval the first or last interval is extrapolated.
     Vector before = history.GetState(ssfTime(-5.0)).GetStateRepresentation()->GetPositionVelocity();
     Vector after = history.GetState(ssfTime(105.0)).GetStateRepresentation()->GetPositionVelocity();
-    CHECK(MaxAbsDiff(before, LinearState(-5.0)) < 1e-9);
-    CHECK(MaxAbsDiff(after, LinearState(105.0)) < 1e-9);
+    CHECK(MaxAbsDiff(before, Lerp(-5.0, 0.0, 10.0)) < 1e-9);
+    CHECK(MaxAbsDiff(after, Lerp(105.0, 90.0, 100.0)) < 1e-9);
     // The history matrix has one row per stored time: [t, r, v].
     Matrix m = history.GetHistory();
     CHECK(m[MatrixRowsIndex].getIndexCount() == 11);
