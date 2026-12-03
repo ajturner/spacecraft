@@ -95,11 +95,14 @@ if(NOT MSVC)
   target_link_libraries(osessame PUBLIC m)
 endif()
 
+if(OSESSAME_BUILD_TESTS)
+  enable_testing()
+endif()
+
 if(OSESSAME_BUILD_EXAMPLES)
   add_subdirectory(src/test)
 endif()
 
 if(OSESSAME_BUILD_TESTS)
-  enable_testing()
   add_subdirectory(tests)
 endif()
