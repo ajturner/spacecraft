@@ -16,7 +16,7 @@
 #define FALSE 0
 #endif 
 
-#include <Matrix.h>
+#include "Matrix.h"
 
 namespace O_SESSAME {
 

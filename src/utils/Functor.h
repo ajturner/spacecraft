@@ -12,7 +12,7 @@
 #ifndef __SSF_FUNCTOR_H__
 #define __SSF_FUNCTOR_H__
 
-#include <Matrix.h>
+#include "Matrix.h"
 #include "utils/Time.h"
 #include "OrbitState.h"
 #include "AttitudeState.h"
