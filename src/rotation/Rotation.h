@@ -466,7 +466,7 @@ private:
         Quaternion m_quaternion;
         
         /*! \brief Handed-ness of the rotation, either LEFT_HANDED or RIGHT_HANDED */
-        RotationSense m_RotationSense;
+        RotationSense m_RotationSense = RIGHT_HAND;   // was uninitialized in every constructor but the default one
 
 };
 }

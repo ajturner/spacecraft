@@ -49,7 +49,8 @@ inline Vector GravityForceFunction(const ssfTime &_currentTime, const OrbitState
 {
     // No static locals: the function must be re-entrant so several spacecraft or simulations can run at once.
     Vector Position(3);
-    Position(_) = _currentOrbitState.GetState()(_(VectorIndexBase,VectorIndexBase+2));
+    // GetState() returns the native representation (for example Keplerian elements); use position/velocity.
+    Position(_) = _currentOrbitState.GetStateRepresentation()->GetPositionVelocity()(_(VectorIndexBase,VectorIndexBase+2));
     const double mu = *(reinterpret_cast<double*>(_parameterList[0]));
     Vector Forces(3);
     Forces = -mu / pow(norm2(Position),3) * Position;

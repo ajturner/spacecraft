@@ -122,6 +122,76 @@ TEST(Euler_angles_all_twelve_sequences)
     CHECK(MaxAbsDiff(Rotation(C).GetEulerAngles(321), in) < 1e-12);
 }
 
+TEST(Euler_angles_at_singular_middle_angles)
+{
+    // At gimbal lock only a combination of the outer angles is defined; the DCM must still be recovered.
+    const int sequences[] = {121, 123, 131, 132, 212, 213, 231, 232, 312, 313, 321, 323};
+    const double outer[][2] = {{0.4, 0.7}, {-2.0, 1.3}, {3.0, -3.0}};
+    for (int seq : sequences) {
+        const bool proper = (seq / 100 == seq % 10);
+        const double middles[2] = { proper ? 0.0 : M_PI / 2, proper ? M_PI : -M_PI / 2 };
+        for (double t2 : middles)
+            for (const auto& o : outer) {
+                DirectionCosineMatrix C(MakeVector({o[0], t2, o[1]}), seq);
+                Vector out = C.GetEulerAngles(seq);
+                CHECK(MaxAbsDiff(DirectionCosineMatrix(out, seq), C) < 1e-12);
+            }
+    }
+}
+
+/* Passive elementary rotation built from an exact cosine and sine (so cos = 0 is exactly 0). */
+static Matrix ExactElementary(int axis, double c, double s)
+{
+    Matrix R(3, 3); R.setToValue(0.0);
+    const int i = axis, j = axis % 3 + 1, k = j % 3 + 1;   // (i, j, k) cyclic
+    R(i, i) = 1; R(j, j) = c; R(k, k) = c; R(j, k) = s; R(k, j) = -s;
+    return R;
+}
+
+TEST(Euler_angles_at_exactly_singular_Tait_Bryan_attitudes)
+{
+    // Middle rotation of exactly +/-90 deg, so the nonsingular formulas see true zeros.
+    const int sequences[] = {123, 132, 213, 231, 312, 321};
+    for (int seq : sequences) {
+        const int d1 = seq / 100, d2 = (seq / 10) % 10, d3 = seq % 10;
+        for (double s2 : {1.0, -1.0}) {
+            Matrix C = ExactElementary(d3, std::cos(0.7), std::sin(0.7)) * ExactElementary(d2, 0.0, s2)
+                     * ExactElementary(d1, std::cos(-1.1), std::sin(-1.1));
+            DirectionCosineMatrix D(C);
+            Vector out = D.GetEulerAngles(seq);
+            CHECK(MaxAbsDiff(DirectionCosineMatrix(out, seq), D) < 1e-12);
+        }
+    }
+}
+
+TEST(Test_helper_reports_non_finite_differences)
+{
+    // std::fmax skips NaN, so the helper must flag non-finite values explicitly.
+    Vector bad = MakeVector({NAN, NAN, NAN});
+    CHECK(MaxAbsDiff(bad, MakeVector({0, 0, 0})) == HUGE_VAL);
+    Matrix badM(2, 2); badM.setToValue(NAN);
+    Matrix zero(2, 2); zero.setToValue(0.0);
+    CHECK(MaxAbsDiff(badM, zero) == HUGE_VAL);
+}
+
+TEST(Half_turn_rotations)
+{
+    // A 180 deg rotation has q4 = 0; the 2003 DCM-to-quaternion conversion divided by q4.
+    std::srand(4242);
+    for (int n = 0; n < 50; ++n) {
+        const Vector e = (n < 3) ? MakeVector({n == 0 ? 1.0 : 0.0, n == 1 ? 1.0 : 0.0, n == 2 ? 1.0 : 0.0})
+                                 : RandomUnitVector();
+        DirectionCosineMatrix C(e, M_PI);
+        Quaternion q = C.GetQuaternion();
+        CHECK(MaxAbsDiff(q.GetDCM(), C) < 1e-12);
+        CHECK(MaxAbsDiff(C.GetMRP().GetDCM(), C) < 1e-12);
+        Vector axis(3); Angle angle;
+        C.GetEulerAxisAngle(axis, angle);
+        CHECK_NEAR(angle, M_PI, 1e-7);
+        CHECK(MaxAbsDiff(DirectionCosineMatrix(axis, angle), C) < 1e-12);
+    }
+}
+
 TEST(Rotation_composition_is_matrix_product)
 {
     DirectionCosineMatrix A(MakeVector({0.1, 0.2, 0.3}), 123);

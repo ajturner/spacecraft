@@ -249,4 +249,48 @@ TEST(Axisymmetric_body_nutation_rate)
     CHECK_NEAR(x(7), w3, 1e-12);
 }
 
+static Vector DampingTorque(const ssfTime&, const OrbitState&, const AttitudeState& att)
+{
+    // T = -c w : depends on the attitude state passed to the torque function.
+    Vector w = att.GetAngularVelocity();
+    Vector t(3);
+    t = -0.5 * w;
+    return t;
+}
+
+TEST(Torque_is_evaluated_at_each_integrator_stage)
+{
+    // Spin about z with I3 = 10 and T3 = -0.5 w3: w3(t) = w0 exp(-0.05 t).
+    // The 2003 code passed the stored (start-of-step) attitude to the torque function at every
+    // Runge-Kutta stage, which cut RK4 to first-order accuracy for state-dependent torques.
+    Matrix I(3, 3); I.setToValue(0.0); I(1,1) = 10; I(2,2) = 10; I(3,3) = 10;
+    Vector x0(7);
+    x0(_(1, 4)) = MakeVector({0, 0, 0, 1});
+    x0(_(5, 7)) = MakeVector({0, 0, 0.3});
+    std::vector<ssfTime> times;
+    times.push_back(ssfTime(0.0));
+    times.push_back(ssfTime(20.0));
+    Attitude attitude;
+    SpecificFunctor torque(&DampingTorque);
+    RungeKuttaIntegrator rk;
+    rk.SetNumSteps(40);
+    Matrix h = rk.Integrate(times, &AttituteDynamics_QuaternionAngVel, x0, NULL, &attitude, AttitudeParameters(I), torque);
+    Vector x = LastState(h, 7);
+    CHECK_NEAR(x(7), 0.3 * std::exp(-0.05 * 20.0), 1e-8);
+}
+
+TEST(Attitude_converter_reads_the_row_it_is_given)
+{
+    // The propagator passes one-row views that keep the parent's row index.
+    Matrix mesh(3, 8);
+    for (int r = 1; r <= 3; ++r) {
+        mesh(r, 1) = r;                                        // time
+        mesh(r, 2) = 0; mesh(r, 3) = 0; mesh(r, 4) = 0; mesh(r, 5) = 1;
+        mesh(r, 6) = 0.1 * r; mesh(r, 7) = 0.2 * r; mesh(r, 8) = 0.3 * r;
+    }
+    AttitudeState state;
+    QuaternionAngVelConvFunc(mesh(3, _(2, 8)), state);
+    CHECK(MaxAbsDiff(state.GetAngularVelocity(), MakeVector({0.3, 0.6, 0.9})) < 1e-15);
+}
+
 TEST_MAIN()

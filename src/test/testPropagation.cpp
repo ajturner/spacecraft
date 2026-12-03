@@ -220,7 +220,7 @@ Orbit* SetupOrbit()
 void myAttitudeStateConvFunc(const Matrix &_meshPoint, AttitudeState &_convertedAttitudeState)
 {
     static Vector tempQ(4); tempQ(_) = ~_meshPoint(_,_(2, 5));
-    static Vector tempVector(3); tempVector(_) = ~_meshPoint(1, _(6, 8));
+    Vector tempVector(3); tempVector(_) = ~_meshPoint(_, _(6, 8));   // "_" keeps the view's own row
     _convertedAttitudeState.SetState(Rotation(Quaternion(tempQ)), tempVector);
     return;
 }

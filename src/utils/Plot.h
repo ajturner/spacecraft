@@ -19,6 +19,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <vector>
 #include "Matrix.h"
 
 namespace O_SESSAME {
@@ -54,7 +55,7 @@ private:
     Plot(const Plot&);            // not copyable: owns a pipe
     Plot& operator=(const Plot&);
     FILE* m_pipeVar;
-    std::string m_dataFilename;
+    std::vector<std::string> m_dataFilenames;   // one file per AddPlot call, removed in the destructor
 };
 
 /*! \brief Plot all columns of a matrix against its first column (2D). Waits for a key press if a plot was shown. */
