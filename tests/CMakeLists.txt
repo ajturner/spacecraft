@@ -6,6 +6,7 @@ set(OSESSAME_TESTS
   test_propagation
   test_time_frames
   test_environment
+  test_history
 )
 foreach(t ${OSESSAME_TESTS})
   add_executable(${t} ${t}.cpp)
