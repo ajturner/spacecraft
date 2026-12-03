@@ -51,7 +51,8 @@ inline Vector ThirdBodyForceDisturbance(const ssfTime &_currentTime, const Orbit
     const Vector CentralToThird = *(reinterpret_cast<Vector*>(_parameterList[1]));
 
     Vector Position(3);
-    Position(_) = _currentOrbitState.GetState()(_(VectorIndexBase,VectorIndexBase+2));
+    // GetState() returns the native representation (for example Keplerian elements); use position/velocity.
+    Position(_) = _currentOrbitState.GetStateRepresentation()->GetPositionVelocity()(_(VectorIndexBase,VectorIndexBase+2));
     Vector SatToThird(3);
     SatToThird = CentralToThird - Position;
 

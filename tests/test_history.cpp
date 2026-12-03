@@ -83,4 +83,31 @@ TEST(Attitude_history_interpolation)
     CHECK_NEAR(last.GetRotation().GetQuaternion()(3), std::sin(w * 10.0 / 2), 1e-12);
 }
 
+TEST(Attitude_history_with_sign_flipped_quaternions)
+{
+    // q and -q are the same attitude. Interpolating between them component-wise passed through
+    // zero and normalized to NaN; samples are now put in the same hemisphere first.
+    AttitudeHistory history;
+    history.SetInterpolator(new LinearInterpolator);
+    const double w = 0.01;
+    for (int k = 0; k <= 4; ++k) {
+        const double sign = (k % 2 == 0) ? 1.0 : -1.0;
+        const double t = k;
+        Quaternion q(0, 0, sign * std::sin(w * t / 2), sign * std::cos(w * t / 2));
+        history.AppendHistory(ssfTime(t), Rotation(q), MakeVector({0, 0, w}));
+    }
+    DirectionCosineMatrix C = history.GetState(ssfTime(1.5)).GetRotation().GetDCM();
+    CHECK(MaxAbsDiff(C, R3(w * 1.5)) < 1e-6);
+}
+
+TEST(Empty_attitude_history_lookup_is_safe)
+{
+    AttitudeHistory history;
+    history.SetInterpolator(new LinearInterpolator);
+    Rotation rot;
+    Vector w(3); w.setToValue(7.0);
+    history.GetState(ssfTime(1.0), rot, w);   // called back() on an empty vector before the guard
+    CHECK_NEAR(w(1), 7.0, 0);                 // outputs left unchanged
+}
+
 TEST_MAIN()

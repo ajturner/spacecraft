@@ -5,6 +5,7 @@
 #include "AttitudeState.h"
 #include "Environment.h"
 #include "orbitstaterep/PositionVelocity.h"
+#include "orbitstaterep/Keplerian.h"
 #include "CentralBody/EarthCentralBody.h"
 #include "CentralBody/Models/TiltedDipoleMagneticModel.h"
 #include "Disturbances/GravityFunctions.h"
@@ -23,6 +24,32 @@ static OrbitState MakeOrbitState(const Vector& pv)
 // A function, not a global: the matrix library's own globals may not be initialized
 // before other static objects are constructed.
 static Vector kState() { return MakeVector({6778.137, 0, 0, 0, 4.7, 5.9}); }
+
+static OrbitState MakeKeplerianOrbitState(const Vector& pv)
+{
+    Keplerian rep;
+    OrbitState state(&rep);
+    state.GetStateRepresentation()->SetPositionVelocity(pv);
+    return state;
+}
+
+TEST(Force_models_use_Cartesian_state_for_any_representation)
+{
+    // GetState() returns the native representation; for Keplerian elements the 2003-style code
+    // treated [a, e, i] as the position.
+    const Vector pv = MakeVector({-5776.6, -157.0, 3496.9, -2.595, -5.651, -4.513});
+    double mu = MU_EARTH, BC = 50.0, rho = 2e-12, muMoon = 4902.800;
+    Vector moon = MakeVector({384400.0, 0, 0});
+    EnvFunction grav(&GravityForceFunction);   grav.AddParameter(&mu, 1);
+    EnvFunction drag(&SimpleAerodynamicDragForce); drag.AddParameter(&BC, 1); drag.AddParameter(&rho, 2);
+    EnvFunction third(&ThirdBodyForceDisturbance); third.AddParameter(&muMoon, 1); third.AddParameter(&moon, 2);
+    OrbitState cart = MakeOrbitState(pv), kep = MakeKeplerianOrbitState(pv);
+    for (EnvFunction* f : {&grav, &drag, &third}) {
+        Vector a1 = f->Evaluate(ssfTime(0.0), cart, AttitudeState());
+        Vector a2 = f->Evaluate(ssfTime(0.0), kep, AttitudeState());
+        CHECK(MaxAbsDiff(a1, a2) < 1e-9 * Norm3(a1));
+    }
+}
 
 TEST(Two_body_gravity)
 {

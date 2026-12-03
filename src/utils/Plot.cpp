@@ -52,9 +52,9 @@ Plot::Plot() : m_pipeVar(NULL)
 Plot::~Plot()
 {
     if (m_pipeVar)
-        pclose(m_pipeVar);
-    if (!m_dataFilename.empty())
-        remove(m_dataFilename.c_str());
+        pclose(m_pipeVar);   // waits for gnuplot to finish before its data files are removed
+    for (size_t ii = 0; ii < m_dataFilenames.size(); ++ii)
+        remove(m_dataFilenames[ii].c_str());
 }
 
 // The 2003 constructors called "Plot();" in their body, which only creates a temporary
@@ -72,20 +72,25 @@ Plot::Plot(const Matrix &_data, int _cols[], const int &_numCols) : Plot()
 void Plot::AddPlot(const Matrix &_data)
 {
     if (!m_pipeVar) return;
-    if (m_dataFilename.empty()) m_dataFilename = WritePlotDataFile(_data);
-    fprintf(m_pipeVar, "plot '%s' with linespoints\n", m_dataFilename.c_str());
+    // Write each data set to its own file so later calls do not plot stale data.
+    const std::string filename = WritePlotDataFile(_data);
+    if (filename.empty()) return;
+    m_dataFilenames.push_back(filename);
+    fprintf(m_pipeVar, "plot '%s' with linespoints\n", filename.c_str());
     for (int ii = MatrixIndexBase+2; ii < MatrixIndexBase + _data[MatrixColsIndex].getIndexBound(); ++ii)
-        fprintf(m_pipeVar, "replot '%s' using 1:%i with linespoints\n", m_dataFilename.c_str(), ii);
+        fprintf(m_pipeVar, "replot '%s' using 1:%i with linespoints\n", filename.c_str(), ii);
     fflush(m_pipeVar);
 }
 
 void Plot::AddPlot(const Matrix &_data, int _cols[], const int &_numCols)
 {
     if (!m_pipeVar) return;
-    if (m_dataFilename.empty()) m_dataFilename = WritePlotDataFile(_data);
+    const std::string filename = WritePlotDataFile(_data);
+    if (filename.empty()) return;
+    m_dataFilenames.push_back(filename);
     for (int ii = 0; ii < _numCols; ++ii)
         fprintf(m_pipeVar, "%s '%s' using 1:%i with linespoints\n",
-                (ii == 0 ? "plot" : "replot"), m_dataFilename.c_str(), _cols[ii]);
+                (ii == 0 ? "plot" : "replot"), filename.c_str(), _cols[ii]);
     fflush(m_pipeVar);
 }
 

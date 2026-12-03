@@ -570,8 +570,17 @@ Vector DirectionCosineMatrix::GetEulerAngles(const int& _Sequence) const
         if (sb > 1.0) sb = 1.0;
         if (sb < -1.0) sb = -1.0;
         b = asin(sb);
-        a = atan2(-s * OS_M(j, k), OS_M(k, k));
-        c = atan2(-s * OS_M(i, j), OS_M(i, i));
+        if (1.0 - fabs(sb) < 1e-10)
+        {   // Singular (middle angle +/-90 deg): only a combination of the outer angles is defined.
+            // Fix c = 0 and recover a from column j, which equals A_i(a) e_j.
+            c = 0.0;
+            a = atan2(s * OS_M(k, j), OS_M(j, j));
+        }
+        else
+        {
+            a = atan2(-s * OS_M(j, k), OS_M(k, k));
+            c = atan2(-s * OS_M(i, j), OS_M(i, i));
+        }
     }
     else
     {   // Proper Euler sequence (first and last axes the same)
@@ -582,8 +591,16 @@ Vector DirectionCosineMatrix::GetEulerAngles(const int& _Sequence) const
         if (cb < -1.0) cb = -1.0;
         // Choose the branch that gives the conventional middle angle t2 = -b in [0, pi].
         b = -acos(cb);
-        a = atan2(-OS_M(j, i), s * OS_M(l, i));
-        c = atan2(-OS_M(i, j), -s * OS_M(i, l));
+        if (1.0 - fabs(cb) < 1e-10)
+        {   // Singular (middle angle 0 or 180 deg): fix c = 0 and recover a from column j.
+            c = 0.0;
+            a = atan2(s * OS_M(l, j), OS_M(j, j));
+        }
+        else
+        {
+            a = atan2(-OS_M(j, i), s * OS_M(l, i));
+            c = atan2(-OS_M(i, j), -s * OS_M(i, l));
+        }
     }
     #undef OS_M
     Angles(VectorIndexBase + 0) = -c;
@@ -1223,14 +1240,45 @@ void Quaternion::Set(const Vector& _qVector)
     */
 void Quaternion::Set(const DirectionCosineMatrix& _DCM)
 {
-    (*this)(VectorIndexBase+3) = 0.5 * sqrt(1 + trace(_DCM));
-    (*this)(VectorIndexBase+0) = _DCM(MatrixIndexBase+1,MatrixIndexBase+2)
-        - _DCM(MatrixIndexBase+2,MatrixIndexBase+1);
-    (*this)(VectorIndexBase+1) = _DCM(MatrixIndexBase+2,MatrixIndexBase+0)
-        - _DCM(MatrixIndexBase+0,MatrixIndexBase+2);
-    (*this)(VectorIndexBase+2) = _DCM(MatrixIndexBase+0,MatrixIndexBase+1)
-        - _DCM(MatrixIndexBase+1,MatrixIndexBase+0);
-    (*this)(_(VectorIndexBase,VectorIndexBase+2)) /= (4 * (*this)(VectorIndexBase+3));
+    // Shepperd's method: start from the largest of 4q4^2, 4q1^2, 4q2^2, 4q3^2 so the division
+    // is well conditioned. The 2003 version always divided by q4, which is zero at half turns.
+    #define OS_C(r, c) _DCM(MatrixIndexBase + (r) - 1, MatrixIndexBase + (c) - 1)
+    const double tr = OS_C(1,1) + OS_C(2,2) + OS_C(3,3);
+    double q1, q2, q3, q4;
+    if (tr >= OS_C(1,1) && tr >= OS_C(2,2) && tr >= OS_C(3,3))
+    {
+        q4 = 0.5 * sqrt(1.0 + tr);
+        q1 = (OS_C(2,3) - OS_C(3,2)) / (4.0 * q4);
+        q2 = (OS_C(3,1) - OS_C(1,3)) / (4.0 * q4);
+        q3 = (OS_C(1,2) - OS_C(2,1)) / (4.0 * q4);
+    }
+    else if (OS_C(1,1) >= OS_C(2,2) && OS_C(1,1) >= OS_C(3,3))
+    {
+        q1 = 0.5 * sqrt(1.0 + OS_C(1,1) - OS_C(2,2) - OS_C(3,3));
+        q2 = (OS_C(1,2) + OS_C(2,1)) / (4.0 * q1);
+        q3 = (OS_C(1,3) + OS_C(3,1)) / (4.0 * q1);
+        q4 = (OS_C(2,3) - OS_C(3,2)) / (4.0 * q1);
+    }
+    else if (OS_C(2,2) >= OS_C(3,3))
+    {
+        q2 = 0.5 * sqrt(1.0 - OS_C(1,1) + OS_C(2,2) - OS_C(3,3));
+        q1 = (OS_C(1,2) + OS_C(2,1)) / (4.0 * q2);
+        q3 = (OS_C(2,3) + OS_C(3,2)) / (4.0 * q2);
+        q4 = (OS_C(3,1) - OS_C(1,3)) / (4.0 * q2);
+    }
+    else
+    {
+        q3 = 0.5 * sqrt(1.0 - OS_C(1,1) - OS_C(2,2) + OS_C(3,3));
+        q1 = (OS_C(1,3) + OS_C(3,1)) / (4.0 * q3);
+        q2 = (OS_C(2,3) + OS_C(3,2)) / (4.0 * q3);
+        q4 = (OS_C(1,2) - OS_C(2,1)) / (4.0 * q3);
+    }
+    #undef OS_C
+    if (q4 < 0.0) { q1 = -q1; q2 = -q2; q3 = -q3; q4 = -q4; }   // keep the scalar part non-negative
+    (*this)(VectorIndexBase+0) = q1;
+    (*this)(VectorIndexBase+1) = q2;
+    (*this)(VectorIndexBase+2) = q3;
+    (*this)(VectorIndexBase+3) = q4;
     Normalize();
     return;
 }

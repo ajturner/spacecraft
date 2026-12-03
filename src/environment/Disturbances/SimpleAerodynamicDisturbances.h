@@ -77,7 +77,8 @@ inline Vector SimpleAerodynamicDragForce(const ssfTime &_currentTime, const Orbi
     if (_parameterList.size() > 2 && _parameterList[2] != 0)
         omega = *(reinterpret_cast<double*>(_parameterList[2]));
 
-    Vector PosVel = _currentOrbitState.GetState();
+    // GetState() returns the native representation (for example Keplerian elements); use position/velocity.
+    Vector PosVel = _currentOrbitState.GetStateRepresentation()->GetPositionVelocity();
     Vector Position(3); Position(_) = PosVel(_(VectorIndexBase,   VectorIndexBase+2));
     Vector Velocity(3); Velocity(_) = PosVel(_(VectorIndexBase+3, VectorIndexBase+5));
     return SimpleDragAcceleration(Position, Velocity, rho, BC, omega);

@@ -26,11 +26,21 @@ inline Vector Slice3(const Vector& v, int start)
     return out;
 }
 
+/* Largest absolute difference. A non-finite difference (NaN or infinity) returns infinity:
+ * std::fmax would otherwise skip NaN and let an all-NaN result pass. */
+inline double AccumulateMaxDiff(double m, double x, double y)
+{
+    const double d = std::fabs(x - y);
+    if (!std::isfinite(d)) return HUGE_VAL;
+    return std::fmax(m, d);
+}
+
 inline double MaxAbsDiff(const Vector& a, const Vector& b)
 {
+    if (a.getIndexCount() != b.getIndexCount()) return HUGE_VAL;
     double m = 0.0;
     for (int k = VectorIndexBase; k < VectorIndexBase + a.getIndexCount(); ++k)
-        m = std::fmax(m, std::fabs(a(k) - b(k)));
+        m = AccumulateMaxDiff(m, a(k), b(k));
     return m;
 }
 
@@ -41,7 +51,7 @@ inline double MaxAbsDiff(const Matrix& a, const Matrix& b)
     const int cols = a[MatrixColsIndex].getIndexCount();
     for (int i = MatrixIndexBase; i < MatrixIndexBase + rows; ++i)
         for (int j = MatrixIndexBase; j < MatrixIndexBase + cols; ++j)
-            m = std::fmax(m, std::fabs(a(i, j) - b(i, j)));
+            m = AccumulateMaxDiff(m, a(i, j), b(i, j));
     return m;
 }
 

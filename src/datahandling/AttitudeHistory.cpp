@@ -118,12 +118,12 @@ AttitudeState AttitudeHistory::GetState(const ssfTime& _requestedTime)
 }
 void AttitudeHistory::GetState(const ssfTime& _requestedTime, Rotation& _returnRotation, Vector& _returnAngVelVector)
 {
-    int RotVectorSize = QUATERNION_SIZE;
-    int AngVelVectorSize = (m_AttitudeHistory.back()).GetAngularVelocity().getIndexBound();
- 
     // Rewritten in 2026: see OrbitHistory::GetState for the problems in the 2003 version.
+    // Check for an empty history before calling back().
     if (m_AttitudeHistory.empty() || !m_OriginalInterpolator)
         return;
+    int RotVectorSize = QUATERNION_SIZE;
+    int AngVelVectorSize = (m_AttitudeHistory.back()).GetAngularVelocity().getIndexBound();
 
     vector<ssfTime>::iterator it = std::find(m_TimeHistory.begin(), m_TimeHistory.end(), _requestedTime);
     if (it != m_TimeHistory.end())
@@ -148,7 +148,17 @@ void AttitudeHistory::GetState(const ssfTime& _requestedTime, Rotation& _returnR
     for (int ii = 0; ii < numDataPoints; ++ii)
     {
         timeVector(VectorIndexBase + ii) = m_TimeHistory[start + ii].GetSeconds();
-        dataMatrix(MatrixIndexBase + ii, _(1,RotVectorSize)) = ~m_AttitudeHistory[start + ii].GetRotation().GetRotation(Quaternion_Type);
+        // q and -q are the same attitude. Put every sample in the same hemisphere as the first,
+        // otherwise interpolating between q and -q passes through zero and normalizes to NaN.
+        Vector q = m_AttitudeHistory[start + ii].GetRotation().GetRotation(Quaternion_Type);
+        if (ii > 0)
+        {
+            double dot = 0.0;
+            for (int k = 1; k <= RotVectorSize; ++k) dot += q(k) * dataMatrix(MatrixIndexBase, k);
+            if (dot < 0.0) q = -1.0 * q;
+        }
+        for (int k = 1; k <= RotVectorSize; ++k)
+            dataMatrix(MatrixIndexBase + ii, k) = q(k);
         dataMatrix(MatrixIndexBase + ii, _(RotVectorSize+1,RotVectorSize+AngVelVectorSize)) = ~m_AttitudeHistory[start + ii].GetAngularVelocity();
     }
     Interpolator* interpolator = m_OriginalInterpolator->NewPointer();
