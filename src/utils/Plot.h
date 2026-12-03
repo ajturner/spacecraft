@@ -12,19 +12,29 @@
 
 #ifndef __PLOT_H__
 #define __PLOT_H__
+
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <fstream>
+#include <iostream>
+#include <string>
 #include "Matrix.h"
+
 namespace O_SESSAME {
 
-/*! \brief A Plot object is used to display data in a 2-D or 3-D plot.
+/*! \brief Return true if plots should be drawn: gnuplot is on the PATH and the
+ *  environment variable OSESSAME_NO_PLOT is not set. The result is cached. */
+bool PlottingAvailable();
+
+/*! \brief Write a matrix to a new temporary data file and return its name ("" on failure). */
+std::string WritePlotDataFile(const Matrix &_data);
+
+/*! \brief Simple interface to gnuplot through a pipe.
 * \ingroup Utilities
 *
-* \detail Using GnuPlot, this class is a C++ interface to plotting. 
-* for a list of GnuPlot commands, visit: http://www.duke.edu/~hpgavin/gnuplot.html or
-* http://www.cs.uni.edu/Help/gnuplot/
-* \todo Finish documenting API
+* If gnuplot is not installed (or OSESSAME_NO_PLOT is set) every call is a no-op, so the
+* examples and tests run unattended.
 */
 class Plot
 {
@@ -33,70 +43,26 @@ public:
     virtual ~Plot();
     Plot(const Matrix &_data);
     Plot(const Matrix &_data, int _cols[], const int &_numCols);
+    /*! \brief Plot all columns of _data against column 1. */
     void AddPlot(const Matrix &_data);
+    /*! \brief Plot the listed columns (1-based) of _data against column 1. */
     void AddPlot(const Matrix &_data, int _cols[], const int &_numCols);
-
     void Title(const char *_titleString);
     void Set(const char *_parameterName, const char *_values);
     void Command(const char *_stringCommand);
 private:
+    Plot(const Plot&);            // not copyable: owns a pipe
+    Plot& operator=(const Plot&);
     FILE* m_pipeVar;
-    char* m_dataFilename;
-
+    std::string m_dataFilename;
 };
 
-/** Use GnuPlot to plot the data in a matrix
-    * @param _data Matrix of data, the first column is x, and each of the other columns will be plotted on the y-axis
-    */
-static void Plot2D(const Matrix &_data)
-{
-    FILE* pipeVar;
-    pipeVar = popen("gnuplot","w");
-	std::ofstream ofile;
-    char tmpname[L_tmpnam];
-    char *filename;
-    filename = tmpnam(tmpname);
-    ofile.open(filename);
-    ofile << _data;
-    ofile.close();
-    
-    fprintf(pipeVar, "plot '%s' with linespoints\n", filename);
-    fflush(pipeVar);
-    for(int ii = MatrixIndexBase+2;ii < MatrixIndexBase + _data[MatrixColsIndex].getIndexBound();++ii)
-    {
-        fprintf(pipeVar, "replot '%s' using 1:%i with linespoints\n", filename, ii);
-        fflush(pipeVar);
-    }
-    fflush(pipeVar); // pipes are buffered, so flush buffer after you are finished
-	cout << "Press enter to continue." << flush;
-        char dummy;
-	cin >> dummy;
-	pclose(pipeVar); // close pipe when you are finished with plotting
-    return;
-}
+/*! \brief Plot all columns of a matrix against its first column (2D). Waits for a key press if a plot was shown. */
+void Plot2D(const Matrix &_data);
 
-static void Plot3D(const Matrix &_data)
-{
-    FILE* pipeVar = popen("gnuplot","w");
-	std::ofstream ofile;
+/*! \brief Plot the first three columns of a matrix as a 3D curve. Waits for a key press if a plot was shown. */
+void Plot3D(const Matrix &_data);
 
-    char tmpname[L_tmpnam];
-    char *filename;
-    filename = tmpnam(tmpname);
-    ofile.open(filename);
-    ofile << _data;
-    ofile.close();
-    
-    fprintf(pipeVar, "splot '%s' with lines\n",filename);
-    fflush(pipeVar); // pipes are buffered, so flush buffer after you are finished
-	
-        cout << "Enter a key and press enter to continue..." << flush;
-        char dummy;
-	cin >> dummy;
-	
-    pclose(pipeVar); // close pipe when you are finished with plotting
-    return;
-}
 } // close namespace O_SESSAME
 
 #endif

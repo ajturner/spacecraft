@@ -16,14 +16,16 @@
 #include "Rotation.h"
 //#include "Units.h"
 #include "CentralBody.h"
-#define PI 3.141592
+#ifndef PI
+#define PI M_PI
+#endif
 
 namespace O_SESSAME {
 
-/*! Earth Radius [/f$m^3/kg-s^2/f$] */
-const double GRAVITATIONAL_CONSTANT = 6.669 * pow(10.0,-11.0); 
-/*! Earth Radius [-] */
-const double deg2rad = (float)PI / 180.0;
+/*! Universal gravitational constant, CODATA 2018 [\f$m^3/kg-s^2\f$] */
+const double GRAVITATIONAL_CONSTANT = 6.67430e-11;
+/*! Degrees to radians conversion factor [rad/deg] */
+const double deg2rad = M_PI / 180.0;
 
 class EarthCentralBody : public CentralBody
 {

@@ -4,7 +4,8 @@
 //******************************************************************************
 //
 
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 #include <string.h>
 #include "strctbse.h"
 #include "datahndl.h"

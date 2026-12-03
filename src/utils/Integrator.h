@@ -15,7 +15,8 @@
 #include <Matrix.h>
 #include "Functor.h"
 #include "utils/Time.h"
-#include <vector.h>
+#include <vector>
+using namespace std;
 using namespace std;
 namespace O_SESSAME {
 class Orbit;
@@ -107,6 +108,9 @@ state of the spacecraft at some future time. For example, to evaluate the quater
 class Integrator
 {
 public:
+    /*! Virtual destructor so derived integrators are destroyed correctly through an Integrator pointer. */
+    virtual ~Integrator() {}
+
     /*! Standard Integration Function */
 //    virtual Matrix Integrate(const Vector& _propTime, odeFunc _FuncPtr, const Vector& _initialConditions, const Matrix& _constants, vectorFuncPtr _vectorFuncPtr) = 0;
     

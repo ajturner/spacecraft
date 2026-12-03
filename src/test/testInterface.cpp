@@ -98,8 +98,12 @@ int DisplayMenu()
     cout << "[0] Exit" << endl;
     cout << endl << "Selection: " << flush;
     
-    int selection;
-    cin >> selection;
+    int selection = 0;
+    if (!(cin >> selection))
+    {
+        cout << endl << "End of input; exiting." << endl;
+        exit(0);
+    }
     return selection;
 }
 

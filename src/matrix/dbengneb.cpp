@@ -39,16 +39,16 @@ double alpha)
 
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
+    long i1, i2, i3, i4, i5, i6, i7;
 
     double* AOffptr = AdataP + AOffset;
 
-    register double* Ap1;
-    register double* Ap2;
-    register double* Ap3;
-    register double* Ap4;
-    register double* Ap5;
-    register double* Ap6;
+    double* Ap1;
+    double* Ap2;
+    double* Ap3;
+    double* Ap4;
+    double* Ap5;
+    double* Ap6;
 
 #ifndef __NO_BLAS__
     strideA = AStride[0];
@@ -211,16 +211,16 @@ double alpha)
 
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
+    long i1, i2, i3, i4, i5, i6, i7;
 
     double* AOffptr = AdataP + AOffset;
 
-    register double* Ap1;
-    register double* Ap2;
-    register double* Ap3;
-    register double* Ap4;
-    register double* Ap5;
-    register double* Ap6;
+    double* Ap1;
+    double* Ap2;
+    double* Ap3;
+    double* Ap4;
+    double* Ap5;
+    double* Ap6;
 
 #ifndef __NO_BLAS__
     strideA = AStride[0];
@@ -369,16 +369,16 @@ double alpha)
 
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
+    long i1, i2, i3, i4, i5, i6, i7;
 
     double* AOffptr = AdataP + AOffset;
 
-    register double* Ap1;
-    register double* Ap2;
-    register double* Ap3;
-    register double* Ap4;
-    register double* Ap5;
-    register double* Ap6;
+    double* Ap1;
+    double* Ap2;
+    double* Ap3;
+    double* Ap4;
+    double* Ap5;
+    double* Ap6;
 
     switch(AloopDimension)
     {

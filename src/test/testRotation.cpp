@@ -9,13 +9,13 @@
 */
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include <iostream.h>
-#include <iomanip.h>
+#include <iostream>
+using namespace std;
+#include <iomanip>
+using namespace std;
 #include "Rotation.h"
 #include "Matrix.h"
-#include "ASCIIConverter.h"
-#include "BinaryConverter.h"
-#include "MatrixConversionForm.h"
+#include <sstream>
 
 using namespace O_SESSAME;
 
@@ -58,30 +58,15 @@ int main()
     cout << "mrp->Quat->DCM: " << endl << mrp1.GetQuaternion().GetDCM() << endl;
     cout << "Rot3.DCM: " << endl <<  rot3.GetDCM() << endl;
     
-    // Text save & restore
-    MatrixConversionForm convForm;
-    ASCIIConverter rotOutput("rotationSave.txt");
-    convForm.SetMatrix(rot3.GetDCM());
-    rotOutput.Export(convForm);
-    
-    ASCIIConverter rotInput("rotationSave.txt");
-    rotInput.Import(convForm);
-    cout << "Imported Matrix: " <<  convForm.GetMatrix();
-    Rotation rotImport(convForm.GetMatrix());
-    cout << "Rot3_Import MRP: " << ~rotImport.GetMRP();
+    // The 2003 text and binary save/restore demo used ASCIIConverter, BinaryConverter and
+    // MatrixConversionForm. Those classes were not included in the SourceForge import, so the
+    // demo was removed. The DCM is written to a text stream instead.
+    {
+        stringstream buffer;
+        buffer << rot3.GetDCM();
+        cout << "DCM written as text:" << endl << buffer.str() << endl;
+    }
 
-    // Binary save & restore
-    MatrixConversionForm binConvForm;
-    convForm.SetMatrix(rot3.GetDCM());
-    BinaryConverter rotOutputBIN("rotationSave");
-    convForm.SetMatrix(rot3.GetDCM());
-    rotOutputBIN.Export(convForm);
-    
-    BinaryConverter rotInputBIN("rotationSave");
-    rotInputBIN.Import(binConvForm);
-    cout << "Imported Matrix: " <<  binConvForm.GetMatrix();
-    Rotation rotImportBin(binConvForm.GetMatrix());
-    cout << "Rot3_Import Binary MRP: " << ~rotImportBin.GetMRP();
     return 0;
 }
 

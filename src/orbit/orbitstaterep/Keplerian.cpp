@@ -11,6 +11,9 @@
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Keplerian.h"
+#include <vector>
+#include <cmath>
+#include <cstdlib>
 namespace O_SESSAME {
 
 /*! \brief Default Deconstructor */
@@ -45,534 +48,397 @@ Keplerian* Keplerian::Clone()
 }
 
 
-/*! \brief Create an initially empty Keplerian orbit state representation. */
-Keplerian::Keplerian() : m_OrbitalElements(NUM_KEPLERIAN_ELEMENTS)
+/*! \brief Create an initially empty Keplerian orbit state representation (Earth gravitational parameter). */
+Keplerian::Keplerian() : m_OrbitalElements(NUM_KEPLERIAN_ELEMENTS), m_mu(KEPLERIAN_DEFAULT_MU)
 {
+    m_OrbitalElements.setToValue(0.0);
 }
 
-
 /*! Create a Keplerian orbit state representation from a vector of orbital elements.
- * @param _Elements 6-element vector of Keplerian orbital elements [a, e, i, \f$\Omega\f$, \f$\omega\f$, \f$\nu\f$]. (km, -, rad, rad, rad, rad)
+ * @param _Elements vector of Keplerian elements [a, e, i, \f$\Omega\f$, \f$\omega\f$, \f$\nu\f$] (km, -, rad, rad, rad, rad)
  */
-Keplerian::Keplerian(const Vector& _Elements)
+Keplerian::Keplerian(const Vector& _Elements) : m_OrbitalElements(NUM_KEPLERIAN_ELEMENTS), m_mu(KEPLERIAN_DEFAULT_MU)
 {
     SetState(_Elements);
 }
 
+Keplerian::Keplerian(const Vector& _Elements, const double& _mu) : m_OrbitalElements(NUM_KEPLERIAN_ELEMENTS), m_mu(_mu)
+{
+    SetState(_Elements);
+}
+
+namespace {
+    const double TWO_PI = 2.0 * M_PI;
+
+    /* Wrap an angle into [0, 2pi). */
+    inline double WrapTwoPi(double _angle)
+    {
+        double a = fmod(_angle, TWO_PI);
+        if (a < 0) a += TWO_PI;
+        return a;
+    }
+
+    inline double Dot3(const double* a, const double* b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+    inline void Cross3(const double* a, const double* b, double* c)
+    {
+        c[0] = a[1]*b[2] - a[2]*b[1];
+        c[1] = a[2]*b[0] - a[0]*b[2];
+        c[2] = a[0]*b[1] - a[1]*b[0];
+    }
+    inline double Norm3(const double* a) { return sqrt(Dot3(a, a)); }
+
+    /* Signed angle from unit vector _from to vector _to, measured positive about unit normal _axis. */
+    inline double PlaneAngle(const double* _from, const double* _to, const double* _axis)
+    {
+        double c[3];
+        Cross3(_from, _to, c);
+        return atan2(Dot3(_axis, c), Dot3(_from, _to));
+    }
+
+    /* Perifocal-to-inertial unit vectors P and Q for the given angles. */
+    inline void PerifocalBasis(double _raan, double _inc, double _argp, double* P, double* Q)
+    {
+        const double cO = cos(_raan), sO = sin(_raan);
+        const double ci = cos(_inc),  si = sin(_inc);
+        const double cw = cos(_argp), sw = sin(_argp);
+        P[0] =  cO*cw - sO*sw*ci;  P[1] =  sO*cw + cO*sw*ci;  P[2] = sw*si;
+        Q[0] = -cO*sw - sO*cw*ci;  Q[1] = -sO*sw + cO*cw*ci;  Q[2] = cw*si;
+    }
+}
 
 /*! \brief Set the Keplerian representation by converting the position and velocity vectors in inertial coordinates.
- * 
- * Required to match the OrbitStateRepresentation abstract class interface.
- * \todo implement Keplerian conversion functions
- * @param _Position 3-element vector of position components in inertial coordinates. (km)
- * @param _Velocity 3-element vector of vector components in inertial coordinates. (km/s)
+ *
+ * Implements the classical RV2COE conversion (Vallado, <i>Fundamentals of Astrodynamics and Applications</i>,
+ * Algorithm 9). Quadrants are resolved with atan2 rather than acos plus sign tests.
+ *
+ * Special cases follow the framework's convention so that GetPositionVelocity() always recovers the input state:
+ * - circular inclined: \f$\omega = 0\f$ and the stored true anomaly is the argument of latitude \f$u\f$;
+ * - elliptical equatorial: \f$\Omega = 0\f$ and the stored argument of perigee is the longitude of periapsis;
+ * - circular equatorial: \f$\Omega = \omega = 0\f$ and the stored true anomaly is the true longitude.
+ *
+ * @param _Position 3-element position vector in inertial (IJK) coordinates (km)
+ * @param _Velocity 3-element velocity vector in inertial (IJK) coordinates (km/s)
  */
 void Keplerian::SetPositionVelocity(const Vector& _Position, const Vector& _Velocity)
 {
-    Vector K_Vector(3); K_Vector(VectorIndexBase+2) = 1;
-    Vector AngMomentum = crossP(_Position, _Velocity);
-    Vector LineNodes = crossP(K_Vector, AngMomentum);
-    double r = norm2(_Position);
-    double v = norm2(_Velocity);
-    double n = norm2(LineNodes);
-    Vector Eccentricity = 1/MU * (pow(v,2) - MU/r) * _Position - _Position.dot(_Velocity)*_Velocity;
-    m_OrbitalElements(ECCENTRICITY) = norm2(Eccentricity);
-    double xi = pow(v,2) / 2 - MU/r;
-    
-    // Semimajor Axis, a
-    m_OrbitalElements(SEMIMAJOR_AXIS) = -MU / (2 * xi);
-    
-    // Inclination, i
-    m_OrbitalElements(INCLINATION) = acos(AngMomentum(VectorIndexBase + 2) / norm2(AngMomentum));
-    
-    // Longitude of the Ascending Node, Omega
-    m_OrbitalElements(LONG_ASC_NODE) = LineNodes(VectorIndexBase) / norm2(LineNodes);
-        if (LineNodes(VectorIndexBase+1) < 0)
-            m_OrbitalElements(LONG_ASC_NODE) = 2*PI - m_OrbitalElements(LONG_ASC_NODE);
-    
-    // Argument of perigee, omega
-    m_OrbitalElements(ARG_PERIGEE) = LineNodes.dot(Eccentricity) / (n * m_OrbitalElements(ECCENTRICITY));
-        if (Eccentricity(VectorIndexBase+2) < 0)
-             m_OrbitalElements(ARG_PERIGEE) = 2*PI - m_OrbitalElements(ARG_PERIGEE);
-    
-    // True Anomaly, nu
-    m_OrbitalElements(TRUE_ANOMALY) = Eccentricity.dot(_Position) / (r * m_OrbitalElements(ECCENTRICITY));
-        if (_Position.dot(_Velocity) < 0)
-             m_OrbitalElements(TRUE_ANOMALY) = 2*PI - m_OrbitalElements(TRUE_ANOMALY);
-    
-    // Special Cases
-    if(m_OrbitalElements(ECCENTRICITY) == 0)
-    { // Circular
-        m_OrbitalElements(ARG_PERIGEE) = 0;
-        if(m_OrbitalElements(INCLINATION) == 0)
-        { // Circular Equatorial -  define True Longitude, lambda_true
-            m_OrbitalElements(LONG_ASC_NODE) = 0;
-            m_OrbitalElements(TRUE_ANOMALY) = _Position(VectorIndexBase) / r;
-                if(_Position(VectorIndexBase+1) < 0)
-                    m_OrbitalElements(TRUE_ANOMALY) = 2*PI - m_OrbitalElements(TRUE_ANOMALY); 
-        }
-        else
-        { // Circular Inclined - define Argument of Latitude, u
-            m_OrbitalElements(TRUE_ANOMALY) = LineNodes.dot(_Position)/(n * r);
-                if(_Position(VectorIndexBase+2) < 0)
-                    m_OrbitalElements(TRUE_ANOMALY) = 2*PI - m_OrbitalElements(TRUE_ANOMALY); 
-        }
+    const double r[3] = { _Position(VectorIndexBase), _Position(VectorIndexBase+1), _Position(VectorIndexBase+2) };
+    const double v[3] = { _Velocity(VectorIndexBase), _Velocity(VectorIndexBase+1), _Velocity(VectorIndexBase+2) };
+    const double rMag = Norm3(r);
+    const double vMag = Norm3(v);
+    const double rDotV = Dot3(r, v);
+
+    // Angular momentum and its unit vector
+    double h[3];
+    Cross3(r, v, h);
+    const double hMag = Norm3(h);
+    const double hHat[3] = { h[0]/hMag, h[1]/hMag, h[2]/hMag };
+
+    // Eccentricity vector: e = ((v^2 - mu/r) r - (r.v) v) / mu
+    double eVec[3];
+    for (int k = 0; k < 3; ++k)
+        eVec[k] = ((vMag*vMag - m_mu/rMag) * r[k] - rDotV * v[k]) / m_mu;
+    const double e = Norm3(eVec);
+
+    // Specific mechanical energy and semimajor axis
+    const double energy = vMag*vMag/2.0 - m_mu/rMag;
+    m_OrbitalElements(SEMIMAJOR_AXIS) = -m_mu / (2.0 * energy);
+    m_OrbitalElements(ECCENTRICITY) = e;
+
+    // Inclination
+    double cosInc = hHat[2];
+    if (cosInc > 1.0) cosInc = 1.0;
+    if (cosInc < -1.0) cosInc = -1.0;
+    const double inc = acos(cosInc);
+    m_OrbitalElements(INCLINATION) = inc;
+
+    const bool circular   = (e < KEPLERIAN_SMALL);
+    const bool equatorial = (inc < KEPLERIAN_SMALL) || (fabs(inc - M_PI) < KEPLERIAN_SMALL);
+
+    // Line of nodes (unit). For equatorial orbits it is undefined; use the I axis (Omega = 0).
+    double nHat[3] = { 1.0, 0.0, 0.0 };
+    double raan = 0.0;
+    if (!equatorial)
+    {
+        const double n[3] = { -h[1], h[0], 0.0 };   // K x h
+        const double nMag = Norm3(n);
+        nHat[0] = n[0]/nMag; nHat[1] = n[1]/nMag; nHat[2] = 0.0;
+        raan = WrapTwoPi(atan2(n[1], n[0]));
     }
-    else if(m_OrbitalElements(INCLINATION) == 0)
-    { // Elliptical Equitorial - define True Longitude of Periapsis, ~omega~
-        m_OrbitalElements(LONG_ASC_NODE) = 0;
-        m_OrbitalElements(ARG_PERIGEE) = Eccentricity(VectorIndexBase) / m_OrbitalElements(ECCENTRICITY);
-            if (Eccentricity(VectorIndexBase+2) < 0)
-                m_OrbitalElements(ARG_PERIGEE) = 2*PI - m_OrbitalElements(ARG_PERIGEE); 
-    }
+    m_OrbitalElements(LONG_ASC_NODE) = raan;
+
+    // Argument of perigee, measured from the node line in the orbit plane. Zero for circular orbits.
+    double argp = 0.0;
+    if (!circular)
+        argp = WrapTwoPi(PlaneAngle(nHat, eVec, hHat));
+    m_OrbitalElements(ARG_PERIGEE) = argp;
+
+    // True anomaly measured from the perigee direction P (or from the node line when circular).
+    double hxn[3];
+    Cross3(hHat, nHat, hxn);
+    const double P[3] = { cos(argp)*nHat[0] + sin(argp)*hxn[0],
+                          cos(argp)*nHat[1] + sin(argp)*hxn[1],
+                          cos(argp)*nHat[2] + sin(argp)*hxn[2] };
+    m_OrbitalElements(TRUE_ANOMALY) = WrapTwoPi(PlaneAngle(P, r, hHat));
     return;
 }
 
-
 /*! \brief Set the Keplerian representation by converting the position and velocity vector given in inertial coordinates.
- * 
- * required to match the OrbitStateRepresentation abstract class interface.
- * \todo implement Keplerian conversion functions
- * @param _Position 6-element vector of position and velocity components in inertial coordinates. (km, km/s)
+ * @param _PositionVelocity 6-element vector [r; v] in inertial (IJK) coordinates (km, km/s)
  */
 void Keplerian::SetPositionVelocity(const Vector& _PositionVelocity)
 {
     Vector Pos(3); Pos(_) = _PositionVelocity(_(VectorIndexBase, VectorIndexBase+2));
     Vector Vel(3); Vel(_) = _PositionVelocity(_(VectorIndexBase+3, VectorIndexBase+5));
-    
     SetPositionVelocity(Pos, Vel);
 }
 
-
-/*! \brief Set the Keplerian representation by converting the position and velocity vectors.
- * \todo implement Keplerian conversion functions
- * @param _Position 3-element vector of position components. (km)
- * @param _Velocity 3-element vector of vector components. (km/s)
- * @param _TargetOrbFrame Reference frame that the vector components are in.
+/*! \brief Set the Keplerian representation by converting the position and velocity vectors given in the frame _OrbFrame.
+ * @param _Position 3-element position vector in _OrbFrame (km)
+ * @param _Velocity 3-element velocity vector in _OrbFrame (km/s)
+ * @param _OrbFrame frame the vectors are expressed in
  */
 void Keplerian::SetPositionVelocity(const Vector& _Position, const Vector& _Velocity, const OrbitFrame& _OrbFrame)
 {
-    // Convert the position and velocity vectors to inertial frame components
     Vector Position = _OrbFrame.GetRotation2IJK() * _Position;
     Vector Velocity = _OrbFrame.GetRotation2IJK() * _Velocity;
-    
-    // Call the inertial version of the SetPositionVelocity()
     SetPositionVelocity(Position, Velocity);
 }
 
-    
- /*! \brief Set the Keplerian representation by converting the position and velocity vector.
-  * \todo implement Keplerian conversion functions
-  * @param _Position 6-element vector of position and velocity components. (km, km/s)
-  * @param _TargetOrbFrame Reference frame that the vector components are in.
-  */
+/*! \brief Set the Keplerian representation by converting the position and velocity vector given in the frame _OrbFrame.
+ * @param _PositionVelocity 6-element vector [r; v] in _OrbFrame (km, km/s)
+ * @param _OrbFrame frame the vector is expressed in
+ */
 void Keplerian::SetPositionVelocity(const Vector& _PositionVelocity, const OrbitFrame& _OrbFrame)
 {
-	Vector Pos(3); Pos(_) = _PositionVelocity(_(VectorIndexBase, VectorIndexBase+2));
+    Vector Pos(3); Pos(_) = _PositionVelocity(_(VectorIndexBase, VectorIndexBase+2));
     Vector Vel(3); Vel(_) = _PositionVelocity(_(VectorIndexBase+3, VectorIndexBase+5));
-    
     SetPositionVelocity(Pos, Vel, _OrbFrame);
-}	
-
-
-/*! \brief Convert the Keplerian orbit representation to position and velocity vectors in the inertial frame.
-  * 
-  * Required to match the OrbitStateRepresentation abstract class interface.
-  * @return 6-element vector of position and velocity vector components in the inertial reference frame. [km, km, km, km/s, km/s, km/s]^T
-  */   
-Vector Keplerian::GetPositionVelocity() const
-{
-    Vector rv(6);
-    rv(VectorIndexBase + 0) = (GetSemiParameter() * cos(GetTrueAnomaly())) / (1 + GetEccentricity() * cos(GetTrueAnomaly()));
-    rv(VectorIndexBase + 1) = (GetSemiParameter() * sin(GetTrueAnomaly())) / (1 + GetEccentricity() * cos(GetTrueAnomaly()));
-  //rv(VectorIndexBase + 2) = 0;
-    rv(VectorIndexBase + 3) = -sqrt(MU/GetSemiParameter()) * sin(GetTrueAnomaly());
-    rv(VectorIndexBase + 4) = sqrt(MU/GetSemiParameter()) * (GetEccentricity() + cos(GetTrueAnomaly()));
-  //rv(VectorIndexBase + 5) = 0;
-    return rv;
 }
 
-
-/*! \brief Convert the Keplerian orbit representation to position and velocity vectors in the specified frame.
- * @param _TargetOrbFrame the desired reference frame to return the vector components in.
- * @return 6-element vector of position and velocity vector components in the specified reference frame. [km, km, km, km/s, km/s, km/s]^T
- */ 
-Vector Keplerian::GetPositionVelocity(const OrbitFrame& _TargetOrbFrame) const
-{
-    // Call the inertial version of GetPositionVelocity()
-    Vector rv = GetPositionVelocity();
-
-    // Convert from the inertial frame to the specified target frame
-    rv(_(VectorIndexBase, VectorIndexBase+2)) = _TargetOrbFrame.GetRotationFromIJK() * rv(_(VectorIndexBase, VectorIndexBase+2));
-    rv(_(VectorIndexBase+3, VectorIndexBase+5)) = _TargetOrbFrame.GetRotationFromIJK() * rv(_(VectorIndexBase+3, VectorIndexBase+5));
-    return rv;
-}
-
-
-/*! \brief Return by reference the converted the Keplerian orbit representation to position and velocity vectors in the inertial frame.
- * 
- * required to match the OrbitStateRepresentation abstract class interface.
- * @param _Position a Vector through which to return the 3-element position vector in inertial corrdinates. (km)
- * @param _Velocity a Vector through which to return the 3-element velocity vector in inertial corrdinates. (km/s)
- * @param _TargetOrbFrame the desired reference frame to return the vector components in.
+/*! \brief Return by reference the position and velocity vectors in the inertial (IJK) frame.
+ *
+ * Implements COE2RV (Vallado, Algorithm 10): the state is formed in the perifocal (PQW) frame
+ * and rotated to IJK by \f$R_3(-\Omega)R_1(-i)R_3(-\omega)\f$.
+ * @param _Position 3-element position vector (km), output
+ * @param _Velocity 3-element velocity vector (km/s), output
  */
 void Keplerian::GetPositionVelocity(Vector& _Position, Vector& _Velocity) const
-{ 
-    _Position(VectorIndexBase + 0) = (GetSemiParameter() * cos(GetTrueAnomaly())) / (1 + GetEccentricity() * cos(GetTrueAnomaly()));
-    _Position(VectorIndexBase + 1) = (GetSemiParameter() * sin(GetTrueAnomaly())) / (1 + GetEccentricity() * cos(GetTrueAnomaly()));
-    _Position(VectorIndexBase + 2) = 0;
-    _Velocity(VectorIndexBase + 0) = -sqrt(MU/GetSemiParameter()) * sin(GetTrueAnomaly());
-    _Velocity(VectorIndexBase + 1) = sqrt(MU/GetSemiParameter()) * (GetEccentricity() + cos(GetTrueAnomaly()));
-    _Velocity(VectorIndexBase + 2) = 0;
+{
+    const double p  = GetSemiParameter();
+    const double e  = GetEccentricity();
+    const double nu = GetTrueAnomaly();
+    const double rMag = p / (1.0 + e*cos(nu));
+    const double rP = rMag * cos(nu);
+    const double rQ = rMag * sin(nu);
+    const double vScale = sqrt(m_mu / p);
+    const double vP = -vScale * sin(nu);
+    const double vQ =  vScale * (e + cos(nu));
+
+    double P[3], Q[3];
+    PerifocalBasis(GetLongAscNode(), GetInclination(), GetArgPerigee(), P, Q);
+
+    if (_Position.getIndexCount() != 3) _Position.initialize(3);
+    if (_Velocity.getIndexCount() != 3) _Velocity.initialize(3);
+    for (int k = 0; k < 3; ++k)
+    {
+        _Position(VectorIndexBase + k) = rP*P[k] + rQ*Q[k];
+        _Velocity(VectorIndexBase + k) = vP*P[k] + vQ*Q[k];
+    }
     return;
 }
 
+/*! \brief Convert the Keplerian orbit representation to position and velocity in the inertial (IJK) frame.
+ * @return 6-element vector [r; v] (km, km/s)
+ */
+Vector Keplerian::GetPositionVelocity() const
+{
+    Vector Pos(3), Vel(3);
+    GetPositionVelocity(Pos, Vel);
+    Vector rv(6);
+    rv(_(VectorIndexBase, VectorIndexBase+2)) = Pos;
+    rv(_(VectorIndexBase+3, VectorIndexBase+5)) = Vel;
+    return rv;
+}
 
-/*! \brief Return by reference the converted Keplerian orbit representation to position and velocity vectors in the specified frame.
- * @param _Position a Vector through which to return the 3-element position vector. (km)
- * @param _Velocity a Vector through which to return the 3-element velocity vector. (km/s)
- * @param _TargetOrbFrame the desired reference frame to return the vector components in.
+/*! \brief Convert the Keplerian orbit representation to position and velocity vectors in the specified frame.
+ * @param _TargetOrbFrame frame in which to express the output
+ * @return 6-element vector [r; v] (km, km/s)
+ */
+Vector Keplerian::GetPositionVelocity(const OrbitFrame& _TargetOrbFrame) const
+{
+    Vector rv = GetPositionVelocity();
+    Vector Pos(3); Pos(_) = rv(_(VectorIndexBase, VectorIndexBase+2));
+    Vector Vel(3); Vel(_) = rv(_(VectorIndexBase+3, VectorIndexBase+5));
+    rv(_(VectorIndexBase, VectorIndexBase+2))   = _TargetOrbFrame.GetRotationFromIJK() * Pos;
+    rv(_(VectorIndexBase+3, VectorIndexBase+5)) = _TargetOrbFrame.GetRotationFromIJK() * Vel;
+    return rv;
+}
+
+/*! \brief Return by reference the position and velocity vectors in the specified frame.
+ * @param _Position 3-element position vector (km), output
+ * @param _Velocity 3-element velocity vector (km/s), output
+ * @param _TargetOrbFrame frame in which to express the output
  */
 void Keplerian::GetPositionVelocity(Vector& _Position, Vector& _Velocity, const OrbitFrame& _TargetOrbFrame) const
-{ 
-    // Call the inertial version of GetPositionVelocity()
+{
     GetPositionVelocity(_Position, _Velocity);
-    
-    // Convert from the inertial frame to the specified target frame
     _Position = _TargetOrbFrame.GetRotationFromIJK() * _Position;
     _Velocity = _TargetOrbFrame.GetRotationFromIJK() * _Velocity;
     return;
 }
 
-
-/*! \brief Solves Kepler's Equation in order to compute eccentric anomaly (E) from mean anomaly (M) and eccentricity (e). 
- * Adapted from Appendix A, Orbits,
- * by Christopher D. Hall.  Class notes for AOE 4140.
- * Available at http://www.aoe.vt.edu/~chall/courses/aoe4140/ 
- * \todo Allow user to specify tolerance for numerical convergence. */
+/*! \brief Solves Kepler's Equation in order to compute eccentric anomaly (E) from mean anomaly (M) and eccentricity (e).
+ *
+ * Newton-Raphson iteration on \f$f(E) = E - e\sin E - M\f$, valid for elliptical orbits (0 <= e < 1).
+ * @param _MeanAnomaly mean anomaly M (rad)
+ * @return eccentric anomaly E (rad), in the same revolution as the wrapped M, [0, 2pi)
+ */
 double Keplerian::GetEccentricAnomalyFromMeanAnomaly(const double& _MeanAnomaly)
 {
-	
-	double		tolerance = 1e-11;		// sets convergence level
-	/*! \todo Allow user to specify tolerance for numerical convergence. */
-	double		_EccentricAnomaly;		// returned value
-	double		testEccAnomaly;			// candidate EA, for convergence test
-	double		eccentricity = m_OrbitalElements(ECCENTRICITY);
-										// from Keplerian private data member
+    const double tolerance = 1e-12;
+    const int maxIterations = 50;
+    const double e = m_OrbitalElements(ECCENTRICITY);
+    const double M = WrapTwoPi(_MeanAnomaly);
 
-	testEccAnomaly  = _MeanAnomaly;
-	_EccentricAnomaly = testEccAnomaly - 
-		( testEccAnomaly - eccentricity*sin(testEccAnomaly) - _MeanAnomaly ) /
-		( 1 - eccentricity*cos(testEccAnomaly) );
-	
-	while ( fabs(_EccentricAnomaly-testEccAnomaly) > tolerance ) // iterate until _EA = testEA
-	{
-		testEccAnomaly = _EccentricAnomaly;
-		_EccentricAnomaly = testEccAnomaly - 
-			( testEccAnomaly - eccentricity*sin(testEccAnomaly) - _MeanAnomaly ) /
-			( 1 - eccentricity*cos(testEccAnomaly) );
-	}
-
-	return _EccentricAnomaly;
+    // Starting guess (Vallado): E = M + e for M in (pi, 2pi) or (-pi, 0) branches, else M - e; use pi for high e.
+    double E = (e < 0.8) ? M : M_PI;
+    for (int ii = 0; ii < maxIterations; ++ii)
+    {
+        const double dE = (E - e*sin(E) - M) / (1.0 - e*cos(E));
+        E -= dE;
+        if (fabs(dE) < tolerance)
+            break;
+    }
+    return E;
 }
 
-
-/*! \brief Calculates true anomaly (\f$\nu\f$) from eccentric 
- * anomaly (E), semimajor axis (a), and eccentricity (e). 
- */
-/*! Adapted from Appendix A, Orbits,
- * by Christopher D. Hall.  Class notes for AOE 4140.
- * Available at http://www.aoe.vt.edu/~chall/courses/aoe4140/ 
+/*! \brief Calculates true anomaly (\f$\nu\f$) from eccentric anomaly (E) and stores it in the element set.
+ *
+ * \f$\nu = 2\,\mathrm{atan2}\left(\sqrt{1+e}\sin\frac{E}{2},\ \sqrt{1-e}\cos\frac{E}{2}\right)\f$, wrapped to [0, 2pi).
+ * @param _EccentricAnomaly eccentric anomaly E (rad)
  */
 void Keplerian::GetTrueAnomalyFromEccentricAnomaly(const double& _EccentricAnomaly)
 {
-	
-	double		cosTrueAnomaly;
-	double		sinTrueAnomaly;
-	double		semimajoraxis = m_OrbitalElements(SEMIMAJOR_AXIS);
-	double		eccentricity = m_OrbitalElements(ECCENTRICITY);
-	
-	cosTrueAnomaly = ( eccentricity - cos(_EccentricAnomaly) ) / 
-		( eccentricity*cos(_EccentricAnomaly) - 1 );
-	sinTrueAnomaly = ( ( semimajoraxis*sqrt(1 - eccentricity*eccentricity) ) / 
-		( semimajoraxis*(1 - eccentricity*cos(_EccentricAnomaly)) ) ) * 
-		sin(_EccentricAnomaly);
-	
-	m_OrbitalElements(TRUE_ANOMALY) = atan2( sinTrueAnomaly, cosTrueAnomaly );
-	if ( m_OrbitalElements(TRUE_ANOMALY) < 0 );
-	{
-		m_OrbitalElements(TRUE_ANOMALY) = m_OrbitalElements(TRUE_ANOMALY) + 2*PI;
-	}
-	
-	return;
+    const double e = m_OrbitalElements(ECCENTRICITY);
+    const double nu = 2.0 * atan2(sqrt(1.0 + e) * sin(_EccentricAnomaly / 2.0),
+                                  sqrt(1.0 - e) * cos(_EccentricAnomaly / 2.0));
+    m_OrbitalElements(TRUE_ANOMALY) = WrapTwoPi(nu);
+    return;
 }
 
+namespace {
+    /* Strip trailing carriage return / whitespace. */
+    inline string TrimRight(const string& _s)
+    {
+        string::size_type end = _s.find_last_not_of(" \r\n\t");
+        return (end == string::npos) ? string() : _s.substr(0, end + 1);
+    }
 
-/*! \brief Parses a two line element set and updates orbital
- *	elements, returns a struct of additional information. 
- */
-/*! Adapted from Appendix A, Orbits,
- *	by Christopher D. Hall.  Class notes for AOE 4140.
- *	Available at http://www.aoe.vt.edu/~chall/courses/aoe4140/ 
+    /* Return the 1-based, inclusive column range [_first, _last] of a TLE line ("" if the line is short). */
+    inline string Columns(const string& _line, int _first, int _last)
+    {
+        if (static_cast<int>(_line.size()) < _first) return string();
+        return _line.substr(_first - 1, _last - _first + 1);
+    }
+
+    inline double ToDouble(const string& _s)
+    {
+        string t = TrimRight(_s);
+        string::size_type start = t.find_first_not_of(' ');
+        if (start == string::npos) return 0.0;
+        return atof(t.c_str() + start);
+    }
+
+    inline int ToInt(const string& _s) { return static_cast<int>(ToDouble(_s)); }
+
+    /* Parse a TLE "assumed decimal point" field such as " 12345-3" or "-11606-4" => +/-0.12345e-3. */
+    inline double AssumedDecimalExponent(const string& _field)
+    {
+        string f = _field;
+        while (f.size() < 8) f += ' ';
+        const double sign = (f[0] == '-') ? -1.0 : 1.0;
+        const double mantissa = ToDouble("0." + f.substr(1, 5));
+        const int exponent = ToInt(f.substr(6, 2));
+        return sign * mantissa * pow(10.0, exponent);
+    }
+}
+
+/*! \brief Parses a two line element set and updates the orbital elements.
  *
- *	Sample TLEs:
- *	COSMOS 2278 
- *	1 23087U 94023A 98011.59348139 .00000348 00000-0 21464-3 0 5260 
- *	2 23087 71.0176 58.4285 0007185 172.8790 187.2435 14.12274429191907
- *	
- *	NOAA 14 
- *	1 23455U 94089A 97320.90946019 .00000140 00000-0 10191-3 0 2621 
- *	2 23455 99.0090 272.6745 0008546 223.1686 136.8816 14.11711747148495
- *	
- *	
- *	TLE Definition
- *	AAAAAAAAAAAAAAAAAAAAAAAA
- *	1 NNNNNU NNNNNAAA NNNNN.NNNNNNNN +.NNNNNNNN +NNNNN-N +NNNNN-N N NNNNN
- *	2 NNNNN NNN.NNNN NNN.NNNN NNNNNNN NNN.NNNN NNN.NNNN NN.NNNNNNNNNNNNNN
- *	Line 0 is a twenty-four character name (to be consistent with the
- *	name length in the NORAD SATCAT).
- *	Lines 1 and 2 are the standard Two-Line Orbital Element Set Format
- *	identical to that used by NORAD and NASA. 
+ * The parser reads the fixed columns defined by the NORAD TLE format. The input may contain a
+ * name line ("line zero") followed by lines 1 and 2, or just lines 1 and 2, separated by newlines.
+ *
+ * The semimajor axis is computed from the mean motion with \f$a = (\mu / n^2)^{1/3}\f$ and the true anomaly
+ * from the mean anomaly by solving Kepler's equation.
+ *
+ * \warning TLE elements are SGP4 mean elements. Using them directly as osculating two-body elements is an
+ * approximation (errors of several km in LEO). Use an SGP4 propagator when accuracy matters.
+ *
+ * @param _TwoLineElementSet two (or three) line element set text
+ * @return the non-element data of the TLE. tleStruct::epochYear is the full four-digit year,
+ *         tleStruct::meanMotion is in revolutions per day, and angles are in radians.
  */
 tleStruct Keplerian::ReadTwoLineElementSet(const string& _TwoLineElementSet)
 {
-	
-	int		finder = 0;		// the start of each substring
-	int		endlfinder;		// the end of each substring
-	int		finderLength;	// the length of each substring
-	
-	string	LineZero;		// of the tle...
-	string	LineOne;
-	string	LineTwo;
-	
-	stringstream	placeholder;	// an aptly named translator
-	int				exponent;		// for \ddot{meanmotion} and bstar
-	
-// Parse the TLE into three lines by finding endline markers ('\n')...
-	endlfinder = _TwoLineElementSet.find('\n',finder);  // found one!
-	finderLength = endlfinder - finder;					// "how long is it?"
-	LineZero = _TwoLineElementSet.substr(finder,finderLength);  // ok, get it.
-	
-	finder = endlfinder + 1;							// go to the next character
-	endlfinder = _TwoLineElementSet.find('\n',finder);	// and repeat x2!
-	finderLength = endlfinder - finder;
-	LineOne = _TwoLineElementSet.substr(finder,finderLength);
-	
-	finder = endlfinder + 1;
-	endlfinder = _TwoLineElementSet.size();
-	finderLength = endlfinder - finder;
-	LineTwo = _TwoLineElementSet.substr(finder,finderLength);
-	
-	/*! \todo Error checking for syntactically correct TLEs, including endlines, carriage returns. */
-// Done parsing the TLE into lines.
-	
-	
-// Unpack Line Zero.
-	// Line 0 Column Description
-	// 01-24 Satellite SATCAT Name
-	m_tleData.satName = LineZero.substr(0,24);
-// It's a short line!
-		
-// Unpack Line One.
-	// Line 1 Column Description
-	// 01 Line Number of Element Data, not saved.
-	// 03-07 Satellite Number
-	finder = 2;									// LineOne = [1 SatNum...
-	endlfinder = LineOne.find(' ',finder);		// Look for the next space
-	finderLength = endlfinder - finder;			// Just for readability
-	placeholder << LineOne.substr(finder,finderLength-1);	// Pull string into streamstring
-	placeholder >> m_tleData.satNumber;						// Push streamstring into _____ (in this case, an int)
-	// 08 Classification (U=Unclassified)
-	placeholder.clear();						// Still part of the first substring
-	placeholder << LineOne.substr(endlfinder-1,1);
-	placeholder >> m_tleData.satClassification;
-												// ah, whitespace.
-	// 10-11 International Designator (Last two digits of launch year)
-	finder = endlfinder + 1;
-	endlfinder = LineOne.find(' ',finder);
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,2);		// gotta be 2 (ints) long
-	placeholder >> m_tleData.launchYear;
-	/*! \todo Include full year info logic as per the tle standard, 
-	wherein 57-99 --> 19__ and 00-56 --> 20__. */
-	// 12-14 International Designator (Launch number of the year)
-	placeholder.clear();
-	placeholder << LineOne.substr(finder+2,3);		// assuming 3 ints, as per the standard
-	placeholder >> m_tleData.launchNumber;
-	// 15-17 International Designator (Piece of the launch)
-	placeholder.clear();
-	finderLength = endlfinder - finder;
-	placeholder << LineOne.substr(finder+5,finderLength-5);		// should be 3 chars, but who knows?
-	placeholder >> m_tleData.launchPiece;
-	
-	// 19-20 Epoch Year (Last two digits of year)
-	finder = endlfinder + 1;
-	endlfinder = LineOne.find(' ',finder);
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,2);		// gotta be 2 ints long
-	placeholder >> m_tleData.epochYear;
-	// 21-32 Epoch (Day of the year and fractional portion of the day)
-	placeholder.clear();
-	finderLength = endlfinder - finder;
-	placeholder << LineOne.substr(finder+2,finderLength-2);		// double until next whitespace.
-	placeholder >> m_tleData.epochDay;
-	
-	// 34-43 First Time Derivative of the Mean Motion
-	finder = endlfinder + 1;
-	endlfinder = LineOne.find(' ',finder);
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,finderLength);
-	placeholder >> m_tleData.meanmotion1stDeriv;
-	
-	// 45-52 Second Time Derivative of Mean Motion (leading decimal point assumed)
-	finder = endlfinder + 1;
-	endlfinder = LineOne.find_first_of("-+",finder+1);	// +- starts the exponent 
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,finderLength);
-	placeholder >> m_tleData.meanmotion2ndDeriv;			// so this is just the raw operand
-	finder = endlfinder;
-	endlfinder = LineOne.find(' ',finder);
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,finderLength);
-	placeholder >> exponent;							// here's the exponent
-	m_tleData.meanmotion2ndDeriv *= pow(10.0,exponent);	// this is op^exp
-	if ( LineOne[finder] == '+' || LineOne[finder] == '-' )		// now include the leading decimal point
-		m_tleData.meanmotion2ndDeriv /= pow(10.0,finderLength-1);
-	else
-		m_tleData.meanmotion2ndDeriv /= pow(10.0,finderLength);
-	
-	// 54-61 BSTAR drag term (leading decimal point assumed)
-	finder = endlfinder + 1;
-	endlfinder = LineOne.find_first_of("-+",finder+1);
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,finderLength);
-	placeholder >> m_tleData.bstarDrag;
-	finder = endlfinder;
-	endlfinder = LineOne.find(' ',finder);
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,finderLength);
-	placeholder >> exponent;
-	m_tleData.bstarDrag *= pow(10.0,exponent);
-	if ( LineOne[finder] == '+' || LineOne[finder] == '-' )
-		m_tleData.bstarDrag /= pow(10.0,finderLength-1);
-	else
-		m_tleData.bstarDrag /= pow(10.0,finderLength);
-	
-	// 63 Ephemeris type
-	finder = endlfinder + 1;
-	endlfinder = LineOne.find(' ',finder);
-	finderLength = endlfinder - finder;			// = 1
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,finderLength);
-	placeholder >> m_tleData.ephemerisType;
+    // Split into lines
+    vector<string> lines;
+    string::size_type start = 0;
+    while (start <= _TwoLineElementSet.size())
+    {
+        string::size_type end = _TwoLineElementSet.find('\n', start);
+        if (end == string::npos) end = _TwoLineElementSet.size();
+        string line = TrimRight(_TwoLineElementSet.substr(start, end - start));
+        if (!line.empty()) lines.push_back(line);
+        start = end + 1;
+    }
 
-	// 65-68 Element number
-	finder = endlfinder + 1;
-	endlfinder = LineOne.size()-1;			// end of the line, minus 1 for checksum and 1 for \n
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineOne.substr(finder,finderLength);
-	placeholder >> m_tleData.elementNumber;
-	
-	// 69 Checksum (Modulo 10)
-	placeholder.clear();
-	placeholder << LineOne.substr(endlfinder,1);	// end of the line, less \n
-	placeholder >> m_tleData.checksumLine1;
-// Done with LineOne.
+    string LineZero, LineOne, LineTwo;
+    for (vector<string>::size_type ii = 0; ii < lines.size(); ++ii)
+    {
+        if (lines[ii].size() > 1 && lines[ii][0] == '1' && lines[ii][1] == ' ' && LineOne.empty())
+            LineOne = lines[ii];
+        else if (lines[ii].size() > 1 && lines[ii][0] == '2' && lines[ii][1] == ' ' && !LineOne.empty())
+            LineTwo = lines[ii];
+        else if (LineOne.empty())
+            LineZero = lines[ii];
+    }
 
-// Onto LineTwo!
-	// Line 2 Column Description
-	// 01 Line Number of Element Data, not saved
-	// 03-07 Satellite Number, not saved here (saved in Line 1)
-	// 09-16 Inclination [Degrees], in m_OrbitalElements [radians]
-	endlfinder = LineTwo.find(' ',2);	// start looking for ' ' inside the satellite number
-	finder = endlfinder + 1;
-	endlfinder = LineTwo.find(' ',finder);
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineTwo.substr(finder,finderLength);
-	placeholder >> m_OrbitalElements(INCLINATION);	// Keplerian private data member
-	m_OrbitalElements(INCLINATION) *= PI/180.0;		// consistent units are good squishy.
-	
-	// 18-25 Right Ascension of the Ascending Node [Degrees], in m_OrbitalElements [radians]
-	finder = endlfinder + 1;
-	endlfinder = LineTwo.find(' ',finder);
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineTwo.substr(finder,finderLength);
-	placeholder >> m_OrbitalElements(LONG_ASC_NODE);
-	m_OrbitalElements(LONG_ASC_NODE) *= PI/180.0;
-	/*! \todo verify that RAAN = longitude of the ascending node. */
-	
-	// 27-33 Eccentricity (leading decimal point assumed), in m_OrbitalElements
-	finder = endlfinder + 1;
-	endlfinder = LineTwo.find(' ',finder);
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << "0." << LineTwo.substr(finder,finderLength);
-	placeholder >> m_OrbitalElements(ECCENTRICITY);
-	m_OrbitalElements(ECCENTRICITY) *= PI/180.0;
-	
-	// 35-42 Argument of Perigee [Degrees], in m_OrbitalElements [radians]
-	finder = endlfinder + 1;
-	endlfinder = LineTwo.find(' ',finder);
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineTwo.substr(finder,finderLength);
-	placeholder >> m_OrbitalElements(ARG_PERIGEE);
-	m_OrbitalElements(ARG_PERIGEE) *= PI/180.0;
+    m_tleData.satName = TrimRight(LineZero.substr(0, 24));
 
-	// 44-51 Mean Anomaly [Degrees], in m_OrbitalElements [radians]
-	finder = endlfinder + 1;
-	endlfinder = LineTwo.find(' ',finder);
-	finderLength = endlfinder - finder;
-	placeholder.clear();
-	placeholder << LineTwo.substr(finder,finderLength);
-	placeholder >> m_tleData.meanAnomaly;
-	m_tleData.meanAnomaly *= PI/180.0;
-	m_tleData.eccentricAnomaly = GetEccentricAnomalyFromMeanAnomaly(m_tleData.meanAnomaly);
-	
-	// 53-63 Mean Motion [Revs per day]
-	finder = endlfinder + 1;
-	endlfinder = LineTwo.size()-1;			// last substring
-	placeholder.clear();
-	placeholder << LineTwo.substr(finder,11);
-	placeholder >> m_tleData.meanMotion;
-	// Buy one mean motion, get a semi-major axis at no extra charge!
-	m_OrbitalElements(SEMIMAJOR_AXIS) = pow( (MU/pow(m_tleData.meanMotion,2)), (1.0/3.0) );
-	// And now we can get true anomaly.
-	GetTrueAnomalyFromEccentricAnomaly(m_tleData.eccentricAnomaly);
-	
-	// 64-68 Revolution number at epoch [Revs]
-	placeholder.clear();
-	placeholder << LineTwo.substr(finder+11,5);
-	placeholder >> m_tleData.revolutionNumber;
-	
-	// 69 Checksum (Modulo 10)
-	placeholder.clear();
-	placeholder << LineTwo.substr(endlfinder,1);
-	placeholder >> m_tleData.checksumLine2;
-	
-	return m_tleData;
+    // ---- Line 1 ----
+    m_tleData.satNumber          = ToInt(Columns(LineOne, 3, 7));
+    m_tleData.satClassification  = (LineOne.size() >= 8) ? LineOne[7] : 'U';
+    m_tleData.launchYear         = ToInt(Columns(LineOne, 10, 11));
+    m_tleData.launchNumber       = ToInt(Columns(LineOne, 12, 14));
+    m_tleData.launchPiece        = TrimRight(Columns(LineOne, 15, 17));
+    const int epochYY            = ToInt(Columns(LineOne, 19, 20));
+    m_tleData.epochYear          = (epochYY < 57) ? 2000 + epochYY : 1900 + epochYY;
+    m_tleData.epochDay           = ToDouble(Columns(LineOne, 21, 32));
+    m_tleData.meanmotion1stDeriv = ToDouble(Columns(LineOne, 34, 43));
+    m_tleData.meanmotion2ndDeriv = AssumedDecimalExponent(Columns(LineOne, 45, 52));
+    m_tleData.bstarDrag          = AssumedDecimalExponent(Columns(LineOne, 54, 61));
+    m_tleData.ephemerisType      = ToInt(Columns(LineOne, 63, 63));
+    m_tleData.elementNumber      = ToInt(Columns(LineOne, 65, 68));
+    m_tleData.checksumLine1      = ToInt(Columns(LineOne, 69, 69));
+
+    // ---- Line 2 ----
+    m_OrbitalElements(INCLINATION)   = ToDouble(Columns(LineTwo, 9, 16))  * M_PI / 180.0;
+    m_OrbitalElements(LONG_ASC_NODE) = ToDouble(Columns(LineTwo, 18, 25)) * M_PI / 180.0;
+    m_OrbitalElements(ECCENTRICITY)  = ToDouble("0." + Columns(LineTwo, 27, 33));
+    m_OrbitalElements(ARG_PERIGEE)   = ToDouble(Columns(LineTwo, 35, 42)) * M_PI / 180.0;
+    m_tleData.meanAnomaly            = ToDouble(Columns(LineTwo, 44, 51)) * M_PI / 180.0;
+    m_tleData.meanMotion             = ToDouble(Columns(LineTwo, 53, 63));      // rev/day
+    m_tleData.revolutionNumber       = ToInt(Columns(LineTwo, 64, 68));
+    m_tleData.checksumLine2          = ToInt(Columns(LineTwo, 69, 69));
+
+    const double meanMotionRadPerSec = m_tleData.meanMotion * 2.0 * M_PI / 86400.0;
+    m_OrbitalElements(SEMIMAJOR_AXIS) = pow(m_mu / (meanMotionRadPerSec * meanMotionRadPerSec), 1.0/3.0);
+
+    m_tleData.eccentricAnomaly = GetEccentricAnomalyFromMeanAnomaly(m_tleData.meanAnomaly);
+    GetTrueAnomalyFromEccentricAnomaly(m_tleData.eccentricAnomaly);
+
+    return m_tleData;
 }
-
-
-// end jls 030512
-
-
-
-
-
-
-
-
-
-
-
 
 /* ********* DEPRECATED FUNCTIONS ********* */
 
@@ -583,7 +449,7 @@ tleStruct Keplerian::ReadTwoLineElementSet(const string& _TwoLineElementSet)
  */
 void Keplerian::SetState(const Vector& _Elements)
 {
-    m_OrbitalElements = _Elements;
+    m_OrbitalElements.initialize(_Elements);
     return;
 }
 

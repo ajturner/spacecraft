@@ -13,7 +13,8 @@
 //********************************************************************************
 //
 
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 #include "strctbse.h"
 #include "datahndl.h"
 

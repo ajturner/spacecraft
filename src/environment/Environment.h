@@ -84,15 +84,16 @@ typedef Vector(*pt2EnvFunc)(const ssfTime &_currentTime, const OrbitState &_curr
 *
 *	\par Example disturbance function:
         \code
-// Force function that will be called each timestep
-Vector DragForceFunction(const ssfTime* _currentTime, const OrbitState* _currentOrbitState, const AttitudeState* _currentAttitudeState, EnvFuncParamaterType _parameterList)
+// Force function that will be called each timestep.
+// The signature must match pt2EnvFunc exactly. "Forces" are accelerations in km/s^2.
+Vector DragForceFunction(const ssfTime& _currentTime, const OrbitState& _currentOrbitState, const AttitudeState& _currentAttitudeState, const EnvFuncParamaterType& _parameterList)
 {
-    Vector Forces(3);
-    double BC = *(reinterpret_cast<double*>(_parameterList[1]));
-    double Density = *(reinterpret_cast<double*>(_parameterList[2])); // kg/m^3
-    Vector Vrel(3); Vrel = _currentOrbitState->GetState()(_(VectorIndexBase+3,VectorIndexBase+5));
+    double BC  = *(reinterpret_cast<double*>(_parameterList[0])); // kg/m^2, added with AddParameter(..., 1)
+    double rho = *(reinterpret_cast<double*>(_parameterList[1])); // kg/m^3, added with AddParameter(..., 2)
+    Vector Vrel(3); Vrel = _currentOrbitState.GetState()(_(VectorIndexBase+3,VectorIndexBase+5)); // km/s
     double Vrel_mag = norm2(Vrel);
-    Forces = -1/2 * rho / BC * pow(Vrel_mag,2) * Vrel / Vrel_mag; 
+    Vector Forces(3);
+    Forces = -0.5 * rho / BC * Vrel_mag * 1000.0 * Vrel; // km/s^2
     return Forces;
 }
         \endcode

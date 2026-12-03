@@ -17,8 +17,10 @@
 #include "orbitframes/OrbitFrameIJK.h"
 #include "orbitstaterep/PositionVelocity.h"
 #include "LinearInterpolator.h"
+#include "Disturbances/SimpleAerodynamicDisturbances.h"
 
-#include <vector.h>
+#include <vector>
+using namespace std;
 using namespace std;
 using namespace O_SESSAME;
 
@@ -33,15 +35,18 @@ Vector OrbitForcesFunctor(const ssfTime& _pSSFTime, const OrbitState& _pOrbitSta
 
 Vector OrbitForcesWithDragFunctor(const ssfTime& _pSSFTime, const OrbitState& _pOrbitState, const AttitudeState& _pAttitudeState)
 {
-    Vector Forces;
-    Vector Position(3); Position(_) = _pOrbitState.GetStateRepresentation()->GetPositionVelocity()(_(VectorIndexBase,VectorIndexBase+2));
-            
-    double BC = 0.5;
-    Vector Vrel(3); Vrel = _pOrbitState.GetStateRepresentation()->GetPositionVelocity()(_(VectorIndexBase+3,VectorIndexBase+5));
-    double Vrel_mag = norm2(Vrel);
+    Vector PosVel = _pOrbitState.GetStateRepresentation()->GetPositionVelocity();
+    Vector Position(3); Position(_) = PosVel(_(VectorIndexBase,VectorIndexBase+2));
+    Vector Velocity(3); Velocity(_) = PosVel(_(VectorIndexBase+3,VectorIndexBase+5));
+
+    // The 2003 version wrote "-1/2 * 1/BC * ...": integer division made the drag term exactly zero,
+    // and no density was included. Use the documented drag model instead.
+    const double BC  = 50.0;      // kg/m^2
+    const double rho = 1.13e-12;  // kg/m^3, roughly 500 km altitude
+
+    Vector Forces(3);
     Forces = -398600.4418 / pow(norm2(Position),3) * Position;
-    
-    Forces += -1/2 *1/BC * pow(Vrel_mag,2) * Vrel / Vrel_mag; 
+    Forces += SimpleDragAcceleration(Position, Velocity, rho, BC);
     return Forces;
 }
 

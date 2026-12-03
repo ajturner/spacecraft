@@ -9,7 +9,8 @@
 */
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 #include "rotation/Rotation.h"
 #include "dynamics/QuaternionDynamics.h"
 #include "kinematics/QuaternionKinematics.h"

@@ -20,7 +20,8 @@
 #include "Matrix.h"
 #include "RungeKuttaIntegrator.h"
 #include "AttitudeState.h"
-#include <vector.h>
+#include <vector>
+using namespace std;
 using namespace std;
 
 #include "SSFComm.h"

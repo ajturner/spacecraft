@@ -14,7 +14,8 @@
 #ifndef __CAMMVALONGBASE__
 #define __CAMMVALONGBASE__
 
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 #include "mvaimpexp.h"
 
 class __IMPEXP__ MVAlongBase

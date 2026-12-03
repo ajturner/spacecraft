@@ -15,7 +15,8 @@
 #include "Plot.h"
 #include "Attitude.h"
 #include "AttitudeState.h"
-#include <vector.h>
+#include <vector>
+using namespace std;
 using namespace std;
 
 

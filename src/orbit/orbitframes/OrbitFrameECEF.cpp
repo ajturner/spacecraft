@@ -12,9 +12,7 @@
 
 #include "OrbitFrameECEF.h"
 
-OrbitFrameECEF::OrbitFrameECEF()
-{
-}
+// OrbitFrameECEF is implemented inline in OrbitFrameECEF.h.
 
 // Do not change the comments below - they will be added automatically by CVS
 /*****************************************************************************

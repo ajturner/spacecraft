@@ -43,8 +43,8 @@ public:
 
     
     // PHYSICAL PARAMETERS
-    virtual inline double GetAvgRotationRate();
-    virtual inline double GetRadius();
+    virtual double GetAvgRotationRate();
+    virtual double GetRadius();
     virtual inline double GetGravitationalParameter() { return m_GravitationalParameter; }
             
     /*! \brief calculate the vector from the central body to another central body */
