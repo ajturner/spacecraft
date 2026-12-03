@@ -63,6 +63,8 @@ interface. (\sa Environment::GetForces).
 class Functor
 {
 public:
+    /*! \brief Virtual destructor for safe deletion through a base pointer. */
+    virtual ~Functor() {}
 
       // two possible functions to call member function. virtual cause derived
       // classes will use a pointer to an object and a pointer to a member function

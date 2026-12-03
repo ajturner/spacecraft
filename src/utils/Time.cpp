@@ -90,7 +90,7 @@ ssfJulianDate ssfTime::GetEpochJulianDate() const
 }
 void ssfTime::Set(int year, int month, int day, int hour, int minute, double seconds)
 {
-    tm DateTime;
+    tm DateTime = tm();   // zero all fields; an uninitialized tm_isdst made timegm() shift by an hour
     DateTime.tm_year = year - 1900;
     DateTime.tm_mon = month - 1;
     DateTime.tm_mday = day;
@@ -103,7 +103,7 @@ void ssfTime::Set(int year, int month, int day, int hour, int minute, double sec
 
 void ssfTime::SetEpoch(int year, int month, int day, int hour, int minute, double seconds)
 {
-    tm DateTime;
+    tm DateTime = tm();   // zero all fields; an uninitialized tm_isdst made timegm() shift by an hour
     DateTime.tm_year = year - 1900;
     DateTime.tm_mon = month - 1;
     DateTime.tm_mday = day;
@@ -135,16 +135,31 @@ void ssfTime::SetEpochJulianDate(ssfJulianDate _newJD)
     return;
 }
 
+/*! \brief Greenwich mean sidereal time for a Julian date (UT1), IAU-82 model.
+ *
+ * \f$\theta_{GMST} = 67310.54841^{s} + (876600^{h} + 8640184.812866^{s})T_{UT1} + 0.093104 T_{UT1}^{2} - 6.2\times10^{-6}T_{UT1}^{3}\f$,
+ * with \f$T_{UT1} = (JD_{UT1} - 2451545.0)/36525\f$ (Vallado, Algorithm 15).
+ * The 2003 version also subtracted the Julian date of 1970-01-01 from \f$JD\f$, which gave wrong angles.
+ * @return GMST in radians, [0, 2pi)
+ */
+static Angle GreenwichMeanSiderealTimeFromJD(const ssfJulianDate& _JD)
+{
+    const double Tut1 = (_JD - 2451545.0) / 36525.0;
+    double seconds = 67310.54841 + (876600.0*3600.0 + 8640184.812866)*Tut1
+                   + 0.093104*Tut1*Tut1 - 6.2e-6*Tut1*Tut1*Tut1;
+    seconds = fmod(seconds, 86400.0);
+    if (seconds < 0) seconds += 86400.0;
+    return seconds / 86400.0 * 2.0 * M_PI;   // 86400 s of sidereal time = 360 deg
+}
+
 Angle ssfTime::GetGreenwichMeanSiderealTime() const
 {
-    double Tut1 = (this->GetJulianDate() - c_GreenwichSiderealEpochTime.GetJulianDate() - 2451545) / 36525;
-    return  1.753368560 + 628.3319706889*Tut1 + 6.7707*pow(10,-6)*pow(Tut1,2) - 4.5*pow(10,-10)*pow(Tut1,3);
+    return GreenwichMeanSiderealTimeFromJD(this->GetJulianDate());
 }
-    
+
 Angle ssfTime::GetEpochGreenwichMeanSiderealTime() const
 {
-    double Tut1 = (this->GetEpochJulianDate() - c_GreenwichSiderealEpochTime.GetJulianDate() - 2451545) / 36525;
-    return  1.753368560 + 628.3319706889*Tut1 + 6.7707*pow(10,-6)*pow(Tut1,2) - 4.5*pow(10,-10)*pow(Tut1,3);
+    return GreenwichMeanSiderealTimeFromJD(this->GetEpochJulianDate());
 }
     
 std::ostream & operator << (std::ostream& s, ssfTime& t)

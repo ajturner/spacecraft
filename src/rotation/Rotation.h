@@ -189,11 +189,11 @@ public:
     
     DirectionCosineMatrix operator- (const DirectionCosineMatrix& _DCM2) const;
 
-    inline DirectionCosineMatrix operator* (DirectionCosineMatrix _DCM2) const;
+    DirectionCosineMatrix operator* (DirectionCosineMatrix _DCM2) const;
 
-    inline Vector operator* (const Vector& _vec) const;
+    Vector operator* (const Vector& _vec) const;
 
-    inline DirectionCosineMatrix operator~ ();
+    DirectionCosineMatrix operator~ () const;
     
 };
 

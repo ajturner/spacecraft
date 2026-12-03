@@ -43,7 +43,7 @@ const int ARG_PERIGEE 	= VectorIndexBase + 4; /*!< position of the argument of p
 const int TRUE_ANOMALY 	= VectorIndexBase + 5; /*!< position of the true anomaly, \f$\nu\f$, in the element vector */
 /** @} */
 
-typedef struct tleStruct {
+struct tleStruct {
 	string	satName;				/*!< Satellite Name, from Line Zero */
 	int		satNumber;				/*!< Satellite Number, from Line One */
 	char	satClassification;		/*!< Almost always "U"nclassified (L1) */

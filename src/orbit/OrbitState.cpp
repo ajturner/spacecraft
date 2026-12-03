@@ -19,6 +19,7 @@ OrbitState::OrbitState(): m_pOrbitStateRepresentation(NULL), m_pOrbitFrame(NULL)
 }
 
 OrbitState::OrbitState(const OrbitState &_OrbStateCopy)
+    : m_pOrbitStateRepresentation(NULL), m_pOrbitFrame(NULL)
 {
     /*! \todo Determine if the OrbitState copy function is req'd or hacked. */
     /*! \bug if OrbitFrame is not set, but a vector::push_back function is called, 
@@ -36,15 +37,12 @@ OrbitState::OrbitState(const OrbitState &_OrbStateCopy)
 
 OrbitState::~OrbitState()
 {
-    /*! \todo determine how to delete OrbitState pointers */
-/*
-    if(m_pOrbitStateRepresentation)
-        delete m_pOrbitStateRepresentation;
-    if(m_pOrbitFrame)
-        delete m_pOrbitFrame;
-*/
+    // Every setter stores a Clone() of its argument, so the object owns these pointers.
+    delete m_pOrbitStateRepresentation;
+    delete m_pOrbitFrame;
 }
 OrbitState::OrbitState(OrbitStateRepresentation* _pOrbRep, OrbitFrame* _pOrbFrame)
+    : m_pOrbitStateRepresentation(NULL), m_pOrbitFrame(NULL)
 {
     SetOrbitFrame(_pOrbFrame);
     SetStateRepresentation(_pOrbRep);

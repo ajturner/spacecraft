@@ -34,8 +34,8 @@ using namespace O_SESSAME;
 */
 static void QuaternionAngVelConvFunc(const Matrix &_meshPoint, AttitudeState &_convertedAttitudeState)
 {
-    static Vector tempQ(4); 
-    static Vector tempAngVel(3); 
+    Vector tempQ(4);
+    Vector tempAngVel(3);
     
     tempQ(_) = ~_meshPoint(_,_(2, 5));
     tempAngVel(_) = ~_meshPoint(1, _(6, 8));
@@ -93,13 +93,14 @@ This equation can be verified for an axis-symmetric body under torques about the
 */
 static Vector AttituteDynamics_QuaternionAngVel(const ssfTime &_time, const Vector& _integratingState, Orbit *_Orbit, Attitude *_Attitude, const Matrix &_parameters, const Functor &_torqueFuncPtr)
 {
-    static Vector stateDot(7);
-    static Matrix bMOI(3,3); 
-    static Matrix invMOI(3,3);
-    static Matrix qtemp(4,3); 
-    static Vector Tmoment(3);
-    static Vector qIn(4); 
-    static Vector wIn(3);
+    // No static locals, so the function is re-entrant.
+    Vector stateDot(7);
+    Matrix bMOI(3,3);
+    Matrix invMOI(3,3);
+    Matrix qtemp(4,3);
+    Vector Tmoment(3);
+    Vector qIn(4);
+    Vector wIn(3);
     qIn = _integratingState(_(VectorIndexBase,VectorIndexBase + 3));
     wIn = _integratingState(_(VectorIndexBase + 4,VectorIndexBase + 6));
     qIn /= norm2(qIn);
@@ -110,7 +111,11 @@ static Vector AttituteDynamics_QuaternionAngVel(const ssfTime &_time, const Vect
 
     bMOI = _parameters(_(MatrixIndexBase+0,MatrixIndexBase+2),_(MatrixIndexBase+0,MatrixIndexBase+2));
     invMOI = _parameters(_(MatrixIndexBase+3,MatrixIndexBase+5),_(MatrixIndexBase+0,MatrixIndexBase+2));
-    Tmoment = _torqueFuncPtr.Call(_time, _Orbit->GetStateObject(), _Attitude->GetStateObject());
+    // The orbit pointer may be NULL for attitude-only simulations.
+    if (_Orbit)
+        Tmoment = _torqueFuncPtr.Call(_time, _Orbit->GetStateObject(), _Attitude->GetStateObject());
+    else
+        Tmoment = _torqueFuncPtr.Call(_time, OrbitState(), _Attitude->GetStateObject());
     
     stateDot(_(VectorIndexBase,VectorIndexBase + 3)) = 0.5 * qtemp * wIn;
     stateDot(_(VectorIndexBase + 4,VectorIndexBase + 6)) = (invMOI * (Tmoment - skew(wIn) * (bMOI * wIn)));

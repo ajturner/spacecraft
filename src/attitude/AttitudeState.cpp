@@ -14,7 +14,7 @@
 #include "orbitstaterep/Keplerian.h"
 #include "OrbitState.h"
 namespace O_SESSAME {
-AttitudeState::AttitudeState() : m_AngularVelocity(3)
+AttitudeState::AttitudeState() : m_AngularVelocity(3), m_pAttitudeFrame(NULL)
 {
 
 }
@@ -26,12 +26,14 @@ AttitudeState::~AttitudeState()
         delete m_pAttitudeFrame;*/
 }
 AttitudeState::AttitudeState(const Rotation &_Rot, AttitudeFrame* _pAttFrame)
+    : m_AngularVelocity(3), m_pAttitudeFrame(NULL)
 {
     SetRotation(_Rot);
     SetAttitudeFrame(_pAttFrame);
 }
 
 AttitudeState::AttitudeState(const Rotation &_Rot, const Vector &_AngVel, AttitudeFrame* _pAttFrame)
+    : m_AngularVelocity(3), m_pAttitudeFrame(NULL)
 {
     SetRotation(_Rot);
     SetAngularVelocity(_AngVel);
@@ -95,8 +97,34 @@ Vector AttitudeState::GetAngularVelocity() const
 
 Rotation AttitudeState::GetRotation2Orbital(const OrbitState& _orbState) const 
 {
-    Keplerian kepElements; kepElements.SetPositionVelocity(_orbState.GetStateRepresentation()->GetPositionVelocity());
-    return GetRotation() * R3(kepElements.GetLongAscNode()) * R1(kepElements.GetInclination()) * R3(kepElements.GetArgPerigee());
+    // Orbital (LVLH) frame as in Hughes, Spacecraft Attitude Dynamics: o3 points to nadir (-r),
+    // o2 along the negative orbit normal (-h), and o1 = o2 x o3 completes the triad (along the
+    // velocity for a circular orbit). R_OI has rows o1, o2, o3 expressed in inertial coordinates.
+    //
+    // The 2003 version used R3(Omega) R1(i) R3(omega), which is the perifocal frame: it ignores
+    // the true anomaly, so it does not follow the satellite, and it was composed without the
+    // transpose. The gravity-gradient torque depends on this rotation.
+    const Vector pv = _orbState.GetStateRepresentation()->GetPositionVelocity();
+    const double r[3] = { pv(VectorIndexBase+0), pv(VectorIndexBase+1), pv(VectorIndexBase+2) };
+    const double v[3] = { pv(VectorIndexBase+3), pv(VectorIndexBase+4), pv(VectorIndexBase+5) };
+    const double h[3] = { r[1]*v[2] - r[2]*v[1], r[2]*v[0] - r[0]*v[2], r[0]*v[1] - r[1]*v[0] };
+    const double rMag = sqrt(r[0]*r[0] + r[1]*r[1] + r[2]*r[2]);
+    const double hMag = sqrt(h[0]*h[0] + h[1]*h[1] + h[2]*h[2]);
+    double o3[3], o2[3], o1[3];
+    for (int k = 0; k < 3; ++k) { o3[k] = -r[k] / rMag; o2[k] = -h[k] / hMag; }
+    o1[0] = o2[1]*o3[2] - o2[2]*o3[1];
+    o1[1] = o2[2]*o3[0] - o2[0]*o3[2];
+    o1[2] = o2[0]*o3[1] - o2[1]*o3[0];
+
+    Matrix ROI(3,3);
+    for (int k = 0; k < 3; ++k)
+    {
+        ROI(MatrixIndexBase+0, MatrixIndexBase+k) = o1[k];
+        ROI(MatrixIndexBase+1, MatrixIndexBase+k) = o2[k];
+        ROI(MatrixIndexBase+2, MatrixIndexBase+k) = o3[k];
+    }
+    // R_BO = R_BI * R_IO = R_BI * R_OI^T. Its third column is the nadir direction in body axes.
+    return Rotation(GetRotation().GetDCM() * DirectionCosineMatrix(~ROI));
 }
 
 } // close namespace O_SESSAME

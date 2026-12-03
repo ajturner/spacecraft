@@ -36,7 +36,8 @@ using namespace O_SESSAME;
 */
 static void PositionVelocityConvFunc(const Matrix &_meshPoint, OrbitState &_convertedOrbitState)
 {
-    static Vector tempPosVelVector(_meshPoint[MatrixColsIndex].getIndexBound() - 1);
+    // Not static: the 2003 version sized a static vector on the first call only.
+    Vector tempPosVelVector(_meshPoint[MatrixColsIndex].getIndexBound() - 1);
     tempPosVelVector(_) = ~_meshPoint(_,_(MatrixIndexBase+1, _meshPoint[MatrixColsIndex].getIndexBound()));
     _convertedOrbitState.GetStateRepresentation()->SetPositionVelocity(tempPosVelVector);
     return;
@@ -72,11 +73,13 @@ The returned state vector is:
 static Vector TwoBodyDynamics(const ssfTime &_time, const Vector& _integratingState, Orbit *_pOrbit, Attitude *_pAttitude, const Matrix &_parameters, const Functor &_forceFunctorPtr)
 {
 //    _Orbit->SetStateObject(OrbitState(new PositionVelocity(_integratingState)));
-    static Vector Forces(3);
-    static Vector Velocity(3);
-    static Vector stateDot(6);
-    static AttitudeState tempAttState; // don't need this except to pass an empty one if there is no attitude
-    static OrbitState orbState(new PositionVelocity);
+    // No static locals, so the function is re-entrant.
+    Vector Forces(3);
+    Vector Velocity(3);
+    Vector stateDot(6);
+    AttitudeState tempAttState; // only used to pass an empty attitude if there is none
+    PositionVelocity posVelRep;
+    OrbitState orbState(&posVelRep);   // OrbitState stores its own clone
 
     orbState.GetStateRepresentation()->SetPositionVelocity(_integratingState);
 

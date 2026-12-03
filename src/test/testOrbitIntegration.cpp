@@ -137,7 +137,7 @@ int main()
     
     ///////////////////////////////////////////////////////////
     // Ask the user for a specified time to inspect the state.
-    double inspectTime;
+    double inspectTime = 0;
     cout << "Output state at time (s): " << flush;
     cin >> inspectTime;
     ssfTime myTime(inspectTime);
