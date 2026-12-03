@@ -1,5 +1,6 @@
 #include "cammva.h"
-#include <fstream.h>
+#include <fstream>
+using namespace std;
 #include <stdio.h>
 #include <stdlib.h>
 //

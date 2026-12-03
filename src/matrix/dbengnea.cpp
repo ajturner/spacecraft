@@ -25,7 +25,7 @@ const CAMstructureBase &Bstructure, const CAMdataHandler &Bdata)
     if((Astructure.isSubset() == 0)&&(Bstructure.isSubset() == 0))
     {
 #ifdef __NO_BLAS__
-    register double* aptr; register double* bptr;
+    double* aptr; double* bptr;
     for(aptr = AdataP, bptr = BdataP;
        aptr < AdataP + Adata.getDataSize();
        aptr++, bptr++) { *aptr = *bptr; };
@@ -55,18 +55,18 @@ const CAMstructureBase &Bstructure, const CAMdataHandler &Bdata)
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
     Bstructure.getNormalizedLoops(BloopDimension,BOffset, BCount, BStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
-    register long j1, j2, j3, j4, j5, j6, j7;
+    long i1, i2, i3, i4, i5, i6, i7;
+    long j1, j2, j3, j4, j5, j6, j7;
 
     double* AOffptr = AdataP + AOffset;
     double* BOffptr = BdataP + BOffset;
 
-    register double* Ap1; register double* Bp1;
-    register double* Ap2; register double* Bp2;
-    register double* Ap3; register double* Bp3;
-    register double* Ap4; register double* Bp4;
-    register double* Ap5; register double* Bp5;
-    register double* Ap6; register double* Bp6;
+    double* Ap1; double* Bp1;
+    double* Ap2; double* Bp2;
+    double* Ap3; double* Bp3;
+    double* Ap4; double* Bp4;
+    double* Ap5; double* Bp5;
+    double* Ap6; double* Bp6;
 
 #ifndef __NO_BLAS__
     strideA = AStride[0];
@@ -224,7 +224,7 @@ const CAMstructureBase &Bstructure, const CAMdataHandler &Bdata)
 
     if((Astructure.isSubset() == 0)&&(Bstructure.isSubset() == 0))
     {
-    register double* aptr; register double* bptr;
+    double* aptr; double* bptr;
     for(aptr = AdataP, bptr = BdataP;
        aptr < AdataP + Adata.getDataSize();
        aptr++, bptr++) { *aptr = -(*bptr);};
@@ -247,18 +247,18 @@ const CAMstructureBase &Bstructure, const CAMdataHandler &Bdata)
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
     Bstructure.getNormalizedLoops(BloopDimension,BOffset, BCount, BStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
-    register long j1, j2, j3, j4, j5, j6, j7;
+    long i1, i2, i3, i4, i5, i6, i7;
+    long j1, j2, j3, j4, j5, j6, j7;
 
     double* AOffptr = AdataP + AOffset;
     double* BOffptr = BdataP + BOffset;
 
-    register double* Ap1; register double* Bp1;
-    register double* Ap2; register double* Bp2;
-    register double* Ap3; register double* Bp3;
-    register double* Ap4; register double* Bp4;
-    register double* Ap5; register double* Bp5;
-    register double* Ap6; register double* Bp6;
+    double* Ap1; double* Bp1;
+    double* Ap2; double* Bp2;
+    double* Ap3; double* Bp3;
+    double* Ap4; double* Bp4;
+    double* Ap5; double* Bp5;
+    double* Ap6; double* Bp6;
 
 
     switch(AloopDimension)
@@ -412,17 +412,17 @@ const CAMstructureBase &Bstructure, const CAMdataHandler &Bdata)
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
     Bstructure.getNormalizedLoops(BloopDimension,BOffset, BCount, BStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
-    register long j1, j2, j3, j4, j5, j6, j7;
+    long i1, i2, i3, i4, i5, i6, i7;
+    long j1, j2, j3, j4, j5, j6, j7;
     double* AOffptr = AdataP + AOffset;
     double* BOffptr = BdataP + BOffset;
 
-    register double* Ap1; register double* Bp1;
-    register double* Ap2; register double* Bp2;
-    register double* Ap3; register double* Bp3;
-    register double* Ap4; register double* Bp4;
-    register double* Ap5; register double* Bp5;
-    register double* Ap6; register double* Bp6;
+    double* Ap1; double* Bp1;
+    double* Ap2; double* Bp2;
+    double* Ap3; double* Bp3;
+    double* Ap4; double* Bp4;
+    double* Ap5; double* Bp5;
+    double* Ap6; double* Bp6;
 
 #ifndef __NO_BLAS__
     strideA = AStride[0];
@@ -620,17 +620,17 @@ const CAMstructureBase &Bstructure, const CAMdataHandler &Bdata)
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
     Bstructure.getNormalizedLoops(BloopDimension,BOffset, BCount, BStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
-    register long j1, j2, j3, j4, j5, j6, j7;
+    long i1, i2, i3, i4, i5, i6, i7;
+    long j1, j2, j3, j4, j5, j6, j7;
     double* AOffptr = AdataP + AOffset;
     double* BOffptr = BdataP + BOffset;
 
-    register double* Ap1; register double* Bp1;
-    register double* Ap2; register double* Bp2;
-    register double* Ap3; register double* Bp3;
-    register double* Ap4; register double* Bp4;
-    register double* Ap5; register double* Bp5;
-    register double* Ap6; register double* Bp6;
+    double* Ap1; double* Bp1;
+    double* Ap2; double* Bp2;
+    double* Ap3; double* Bp3;
+    double* Ap4; double* Bp4;
+    double* Ap5; double* Bp5;
+    double* Ap6; double* Bp6;
 
 #ifndef __NO_BLAS__
     strideA = AStride[0];
@@ -812,17 +812,17 @@ const CAMstructureBase &Bstructure, const CAMdataHandler &Bdata)
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
     Bstructure.getNormalizedLoops(BloopDimension,BOffset, BCount, BStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
-    register long j1, j2, j3, j4, j5, j6, j7;
+    long i1, i2, i3, i4, i5, i6, i7;
+    long j1, j2, j3, j4, j5, j6, j7;
     double* AOffptr = AdataP + AOffset;
     double* BOffptr = BdataP + BOffset;
 
-    register double* Ap1; register double* Bp1;
-    register double* Ap2; register double* Bp2;
-    register double* Ap3; register double* Bp3;
-    register double* Ap4; register double* Bp4;
-    register double* Ap5; register double* Bp5;
-    register double* Ap6; register double* Bp6;
+    double* Ap1; double* Bp1;
+    double* Ap2; double* Bp2;
+    double* Ap3; double* Bp3;
+    double* Ap4; double* Bp4;
+    double* Ap5; double* Bp5;
+    double* Ap6; double* Bp6;
 
     switch(AloopDimension)
     {
@@ -969,17 +969,17 @@ const CAMstructureBase &Bstructure, const CAMdataHandler &Bdata)
     Astructure.getNormalizedLoops(AloopDimension,AOffset, ACount, AStride);
     Bstructure.getNormalizedLoops(BloopDimension,BOffset, BCount, BStride);
 
-    register long i1, i2, i3, i4, i5, i6, i7;
-    register long j1, j2, j3, j4, j5, j6, j7;
+    long i1, i2, i3, i4, i5, i6, i7;
+    long j1, j2, j3, j4, j5, j6, j7;
     double* AOffptr = AdataP + AOffset;
     double* BOffptr = BdataP + BOffset;
 
-    register double* Ap1; register double* Bp1;
-    register double* Ap2; register double* Bp2;
-    register double* Ap3; register double* Bp3;
-    register double* Ap4; register double* Bp4;
-    register double* Ap5; register double* Bp5;
-    register double* Ap6; register double* Bp6;
+    double* Ap1; double* Bp1;
+    double* Ap2; double* Bp2;
+    double* Ap3; double* Bp3;
+    double* Ap4; double* Bp4;
+    double* Ap5; double* Bp5;
+    double* Ap6; double* Bp6;
     switch(AloopDimension)
     {
     case 1 :

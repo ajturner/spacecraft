@@ -13,10 +13,15 @@
 #ifndef __SSF_ORBIT_FRAME_ECEF_H__
 #define __SSF_ORBIT_FRAME_ECEF_H__
 
+#include "Rotation.h"
+#include "OrbitFrame.h"
+
 /*! \brief Earth-Centered, Earth-Fixed Satellite Coordinate System
 * \ingroup OrbitFrames
 *
-* Detailed Description. 	
+* Simple ECEF frame: a single rotation about the IJK z-axis by the sidereal angle.
+* Precession, nutation and polar motion are ignored.
+* \f$\vec{r}_{ECEF} = R_{3}\left(\theta_{AST}\right)\vec{r}_{IJK}\f$
 */
 class OrbitFrameECEF : public OrbitFrame
 {
@@ -24,28 +29,25 @@ public:
     /*! \brief Constructor
         * @param _ApparentSiderealTime Apparent Sidereal Time (rad)
         */
-    OrbitFrameECEF(const double &_ApparentSiderealTime):OrbitFrame(R3(-_ApparentSiderealTime));
-    
-    /*! \brief Return the rotation \f$R^{IJK-ECEF}\f$
-        * \detail ignores transformation due to precession, nutation, and polar motion.
-        * \f$\vec{r}_{IJK} = R_{3}\left(-\theta_{AST}\right)\vec{r}_{ECEF}\f$
-        * @param _ApparentSiderealTime Apparent Sidereal Time (rad)
-        * @return rotation from ECEF to IJK
-        */
-    Rotation GetRotation2IJK() const {return m_Transformation2IJK;};
-    
-    /*! \brief Return the rotation \f$R^{ECEF-IJK}\f$
-        * \detail ignores transformation due to precession, nutation, and polar motion.
-        * \f$\vec{r}_{ECEF} = R_{3}\left(\theta_{AST}\right)\vec{r}_{IJK}\f$
-        * @param _ApparentSiderealTime Apparent Sidereal Time (rad)
-        * @return rotation from IJK to ECEF
-        */
-    Rotation GetRotationFromIJK() const {return ~m_Transformation2IJK;};
-    
-protected:
-    
-private:
+    explicit OrbitFrameECEF(const double &_ApparentSiderealTime = 0.0)
+        : OrbitFrame(), m_SiderealTime(_ApparentSiderealTime) {}
+    virtual ~OrbitFrameECEF() {}
 
+    /*! \brief Return the rotation \f$R^{IJK-ECEF}\f$, \f$R_{3}\left(-\theta_{AST}\right)\f$ */
+    Rotation GetRotation2IJK() const   { return Rotation(R3(-m_SiderealTime)); }
+    /*! \brief Return the rotation \f$R^{ECEF-IJK}\f$, \f$R_{3}\left(\theta_{AST}\right)\f$ */
+    Rotation GetRotationFromIJK() const { return Rotation(R3(m_SiderealTime)); }
+
+    /*! \brief Set the apparent sidereal time (rad) */
+    void SetSiderealTime(const double &_ApparentSiderealTime) { m_SiderealTime = _ApparentSiderealTime; }
+    /*! \brief Get the apparent sidereal time (rad) */
+    double GetSiderealTime() const { return m_SiderealTime; }
+
+    OrbitFrameECEF* NewPointer() { return new OrbitFrameECEF(); }
+    OrbitFrameECEF* Clone()      { return new OrbitFrameECEF(m_SiderealTime); }
+
+private:
+    double m_SiderealTime; /*!< apparent sidereal time (rad) */
 };
 
 #endif

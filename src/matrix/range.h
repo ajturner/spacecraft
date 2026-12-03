@@ -13,7 +13,8 @@
 //********************************************************************************
 //
 
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 
 #ifndef __CAMUNDERSCORE__  
     class CAMunderscore;

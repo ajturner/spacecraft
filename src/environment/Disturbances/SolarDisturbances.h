@@ -16,7 +16,8 @@
 #include "OrbitState.h"
 #include "Attitude.h"
 #include "Environment.h"
-#include <vector.h>
+#include <vector>
+using namespace std;
 using namespace std;
 using namespace O_SESSAME;
 
@@ -56,28 +57,29 @@ Using basic geometry, it can be shown that simple conditions for determining if 
 * @param _currentOrbitState current orbit state, including representation and reference frame
 * @param _currentAttitudeState current attitude state, including rotation and reference frame
 * @param _parameterList EnvFuncParamaterType parameter list for external variables
-    \par 
-        \f[\begin{bmatrix}
-        \left[r_{\odot sat_{x}}, r_{\odot sat_{y}}, r_{\odot sat_{z}}\right]^{T} \\
-         m, mass (kg) \\ p_{SR}, solar pressure (N/m^2) \\ c_{R}, reflectivity \\ A, Area (m^2) 
-        \end{bmatrix}\f]
-        \f$r_{\odot sat}\f$ = distance from satellite to the sun (m)
-* @return This force functions returns a 3-element vector of forces (x,y,z) due to solar radiation pressure using a 
-*	 simplified force model.
+    \par
+        [0] Vector*  \f$\vec{r}_{sat\odot}\f$, vector from the satellite to the Sun (any length unit, only the direction is used) \n
+        [1] double*  m, spacecraft mass (kg) \n
+        [2] double*  \f$p_{SR}\f$, solar pressure (N/m^2), nominally 4.51e-6 at 1 AU \n
+        [3] double*  \f$c_{R}\f$, reflectivity (0 to 2) \n
+        [4] double*  \f$A_{S}\f$, area exposed to the Sun (m^2)
+* @return 3-element acceleration vector (km/s^2) in the same frame as the Sun vector. Like the other
+*	environment "force" functions in the framework, the value returned is an acceleration, so it can be added
+*	directly to the gravity term. The direction is away from the Sun. Eclipse is not modeled.
 */
-Vector SolarRadiationPressureForceFunction(const ssfTime &_currentTime, const OrbitState  &_currentOrbitState, const AttitudeState &_currentAttitudeState, const EnvFuncParamaterType &_parameterList)
+inline Vector SolarRadiationPressureForceFunction(const ssfTime &_currentTime, const OrbitState  &_currentOrbitState, const AttitudeState &_currentAttitudeState, const EnvFuncParamaterType &_parameterList)
 {
-    static Vector Forces(3);
-    static Vector SunVector(3);
-    static double p_SR, c_R, m, A_S;
-    SunSatVector(_) = *(reinterpret_cast<Vector*>(_parameterList[0]));
-    m 	 = *(reinterpret_cast<double*>(_parameterList[1]));
-    p_SR = *(reinterpret_cast<double*>(_parameterList[2]));
-    c_R  = *(reinterpret_cast<double*>(_parameterList[3]));
-    A_R  = *(reinterpret_cast<double*>(_parameterList[4]));
-    
-    Forces = -p_SR * c_R * A_S / m * SunSatVector / norm2(SunSatVector);
-    return Forces;
+    const Vector SatSunVector = *(reinterpret_cast<Vector*>(_parameterList[0]));
+    const double m    = *(reinterpret_cast<double*>(_parameterList[1]));
+    const double p_SR = *(reinterpret_cast<double*>(_parameterList[2]));
+    const double c_R  = *(reinterpret_cast<double*>(_parameterList[3]));
+    const double A_S  = *(reinterpret_cast<double*>(_parameterList[4]));
+
+    // a [m/s^2] = p_SR c_R A_S / m ; divide by 1000 for km/s^2.
+    const double accelMagnitude = p_SR * c_R * A_S / m / 1000.0;
+    Vector Accel(3);
+    Accel = -accelMagnitude / norm2(SatSunVector) * SatSunVector;
+    return Accel;
 }
 
 #endif

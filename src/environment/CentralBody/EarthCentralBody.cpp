@@ -16,11 +16,11 @@ namespace O_SESSAME {
 
 EarthCentralBody::EarthCentralBody()
 {
-    m_Radius = 6378.140;// * _KM;
-    m_Mass = 5.9742 * pow(10,24);// * _KG;
-    m_GravitationalParameter = 398600.4415;// * km^3/(solar s)^2;
-    
-    m_AvgRotationRate = 7.2921152 * pow(10, -5); // rad/s
+    // WGS-84 equatorial radius and rotation rate; EGM-96 / WGS-84 gravitational parameter.
+    m_Radius = 6378.137;                    // km
+    m_Mass = 5.9722e24;                     // kg
+    m_GravitationalParameter = 398600.4418; // km^3/s^2
+    m_AvgRotationRate = 7.292115e-5;        // rad/s
     
     // Set the coefficients of the magnetic field corresponding the IGRF2000
     m_MagFieldCoeffs.modelEpoch.SetEpoch(2000, 1, 1, 0, 0, 0);

@@ -16,7 +16,8 @@
 #include "OrbitState.h"
 #include "Attitude.h"
 #include "Environment.h"
-#include <vector.h>
+#include <vector>
+using namespace std;
 using namespace std;
 using namespace O_SESSAME;
 
@@ -46,10 +47,12 @@ where \f${\bf F}_{g}\f$ is the force of gravity acting on mass \f$M\f$ and \f$m\
 */
 inline Vector GravityForceFunction(const ssfTime &_currentTime, const OrbitState  &_currentOrbitState, const AttitudeState &_currentAttitudeState, const EnvFuncParamaterType &_parameterList)
 {
-    static Vector Forces(3);
-    static Vector Position(3); 
+    // No static locals: the function must be re-entrant so several spacecraft or simulations can run at once.
+    Vector Position(3);
     Position(_) = _currentOrbitState.GetState()(_(VectorIndexBase,VectorIndexBase+2));
-    Forces = - *(reinterpret_cast<double*>(_parameterList[0])) / pow(norm2(Position),3) * Position;
+    const double mu = *(reinterpret_cast<double*>(_parameterList[0]));
+    Vector Forces(3);
+    Forces = -mu / pow(norm2(Position),3) * Position;
     return Forces;
 }
 
@@ -65,7 +68,7 @@ The gravity gradient torque about the body principal axes is:
 \f[
 {\bf T}_{gg}  = 3\omega _c ^2 {\bf o_3} ^{\times} {\bf{I}}{\bf o_3} 
 \f]
-where \f$\omega_c = 3\frac{\mu}{r^{3}}\f$ and \f$\mathbf{o_{3}}\f$ is the 
+where \f$\omega_c^{2} = \frac{\mu}{r^{3}}\f$ and \f$\mathbf{o_{3}}\f$ is the 
 \f$3^{rd}\f$ column of the body-orbital rotation.
 
 For enhanced accuracy, a better model would include a higher order gravity field that is dependent on the 
@@ -81,10 +84,11 @@ moment of inertia matrix to evaluate its stability due to the gravity gradient d
 */
 inline Vector GravityGradientTorque(const ssfTime &_currentTime, const OrbitState  &_currentOrbitState, const AttitudeState &_currentAttitudeState, const EnvFuncParamaterType &_parameterList)
 {
-    static Matrix MOI(3,3); MOI = *(reinterpret_cast<Matrix*>(_parameterList[0]));
-    static Vector o3(3); o3 = (_currentAttitudeState.GetRotation2Orbital(_currentOrbitState)).GetDCM()(_,3);
-    static Vector Position(3); Position = (_currentOrbitState.GetStateRepresentation()->GetPositionVelocity())(_(1,3));
-    return 3 * *(reinterpret_cast<double*>(_parameterList[1]))/(pow(norm2(Position),3))   * skew(o3) * MOI * o3;
+    Matrix MOI(3,3); MOI = *(reinterpret_cast<Matrix*>(_parameterList[0]));
+    Vector o3(3); o3 = (_currentAttitudeState.GetRotation2Orbital(_currentOrbitState)).GetDCM()(_,3);
+    Vector Position(3); Position = (_currentOrbitState.GetStateRepresentation()->GetPositionVelocity())(_(1,3));
+    const double mu = *(reinterpret_cast<double*>(_parameterList[1]));
+    return 3.0 * mu / pow(norm2(Position),3) * skew(o3) * MOI * o3;
 }
 
 #endif

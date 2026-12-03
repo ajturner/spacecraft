@@ -17,7 +17,8 @@
 #include "Orbit.h"
 #include "OrbitState.h"
 #include "Attitude.h"
-#include <vector.h>
+#include <vector>
+using namespace std;
 using namespace std;
 using namespace O_SESSAME;
 

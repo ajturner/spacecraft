@@ -450,15 +450,15 @@ public:
     Vector GetRotation(const RotationType& _type, const int& _Sequence = 123) const;
     
     // ROTATION OPERATORS
-    Rotation Rotation::operator* (const Rotation& _rot2) const;
+    Rotation operator* (const Rotation& _rot2) const;
 
-    Vector Rotation::operator* (const Vector& _vec) const;
+    Vector operator* (const Vector& _vec) const;
     
-    Rotation Rotation::operator~ () const;
+    Rotation operator~ () const;
 
-    Rotation Rotation::operator+ (const Rotation& _rot2) const;
+    Rotation operator+ (const Rotation& _rot2) const;
 
-    Rotation Rotation::operator- (const Rotation& _rot2) const;
+    Rotation operator- (const Rotation& _rot2) const;
     // end of RotationOperators
 
 private:

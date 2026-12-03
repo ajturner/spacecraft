@@ -13,7 +13,8 @@
 //********************************************************************************
 //
 
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 #include "camtype.h"
 
 #ifndef __NO_COMPLEX__

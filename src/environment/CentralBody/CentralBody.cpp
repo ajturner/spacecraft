@@ -14,7 +14,7 @@
 #include "Models/MagneticModel.h"
 namespace O_SESSAME {
 
-CentralBody::CentralBody() : m_ReferenceCount(0)
+CentralBody::CentralBody() : m_ReferenceCount(0), m_pMagneticFieldModel(NULL)
 {
 
 }

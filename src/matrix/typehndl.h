@@ -23,7 +23,8 @@
 //
 
 #include "camtype.h"
-#include "iostream.h"
+#include <iostream>
+using namespace std;
 
 
 #ifndef __CAMTYPEHANDLER__
