@@ -12,7 +12,7 @@
 #ifndef __SSF_LINEAR_INTERPOLATOR_H__
 #define __SSF_LINEAR_INTERPOLATOR_H__
 
-#include <Matrix.h>
+#include "Matrix.h"
 #include "Interpolator.h"
 
 namespace O_SESSAME {

@@ -12,7 +12,7 @@
 #ifndef __SSF_INTEGRATOR_H__
 #define __SSF_INTEGRATOR_H__
 
-#include <Matrix.h>
+#include "Matrix.h"
 #include "Functor.h"
 #include "utils/Time.h"
 #include <vector>

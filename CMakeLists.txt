@@ -16,6 +16,8 @@ set(SRC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 # The original code uses a mix of include styles ("Matrix.h", "matrix/Matrix.h",
 # "orbitframes/OrbitFrameIJK.h"), so every module directory is on the include path.
+# They are added with -iquote, which only applies to #include "...": src/utils/Time.h
+# would otherwise hide the system <time.h> on case-insensitive file systems (macOS).
 set(OSESSAME_INCLUDE_DIRS
   ${SRC}
   ${SRC}/matrix
@@ -43,7 +45,9 @@ file(GLOB CAM_BLAS_C   ${SRC}/matrix/camblas/*.c)
 file(GLOB CAM_LAPACK_C ${SRC}/matrix/camlapack/*.c)
 add_library(osessame_cblas STATIC ${CAM_BLAS_C} ${CAM_LAPACK_C})
 target_include_directories(osessame_cblas PRIVATE ${SRC}/matrix/camblas ${SRC}/matrix/camlapack)
-set_target_properties(osessame_cblas PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# f2c-generated code declares functions as "f()" and relies on C89 rules; newer compilers
+# default to C23, where "f()" means "no arguments".
+set_target_properties(osessame_cblas PROPERTIES POSITION_INDEPENDENT_CODE ON C_STANDARD 90 C_EXTENSIONS ON)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   # f2c-generated code: silence warnings that are not actionable.
   target_compile_options(osessame_cblas PRIVATE -w)
@@ -89,7 +93,9 @@ set(FRAMEWORK_SOURCES
 )
 
 add_library(osessame STATIC ${MATRIX_SOURCES} ${FRAMEWORK_SOURCES})
-target_include_directories(osessame PUBLIC ${OSESSAME_INCLUDE_DIRS})
+foreach(dir ${OSESSAME_INCLUDE_DIRS})
+  target_compile_options(osessame PUBLIC "SHELL:-iquote ${dir}")
+endforeach()
 target_link_libraries(osessame PUBLIC osessame_cblas)
 if(NOT MSVC)
   target_link_libraries(osessame PUBLIC m)
