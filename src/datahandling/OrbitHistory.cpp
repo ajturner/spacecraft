@@ -80,61 +80,47 @@ OrbitState OrbitHistory::GetState(const ssfTime& _requestedTime)
 }
 void OrbitHistory::GetState(const ssfTime& _requestedTime, OrbitState& _returnOrbitState)
 {
-    // History::GetState returns the index of the nearest state.
-    vector<ssfTime>::difference_type nearestTimeIndex = History::GetState(_requestedTime);
- 
-    int numDataPoints = 0;
-    if(m_OriginalInterpolator)
-        numDataPoints = m_OriginalInterpolator->GetNumberDataPoints();
-    else /*! \todo implement better error handling strategy */
+    // The 2003 version indexed the interpolation cache by capacity() instead of size(), read one
+    // past the end of the history at the last stored time, and took the interpolation points from
+    // the wrong side of the requested time. Interpolations are now built per request.
+    if (m_OrbitHistory.empty() || !m_OriginalInterpolator)
         return;
+
+    // Exact match: return the stored state.
+    vector<ssfTime>::iterator it = std::find(m_TimeHistory.begin(), m_TimeHistory.end(), _requestedTime);
+    if (it != m_TimeHistory.end())
+    {
+        _returnOrbitState = m_OrbitHistory[std::distance(m_TimeHistory.begin(), it)];
+        return;
+    }
+
+    const int numDataPoints = m_OriginalInterpolator->GetNumberDataPoints();
+    const vector<ssfTime>::difference_type start = GetInterpolationWindowStart(_requestedTime, numDataPoints);
+    if (start < 0)
+    {   // not enough points to interpolate: return the nearest (only) state
+        _returnOrbitState = m_OrbitHistory.back();
+        return;
+    }
+
     Vector timeVector(numDataPoints);
     Matrix dataMatrix(numDataPoints, NUM_POSVEL_ELEMENTS);
-    Vector tempVector(NUM_POSVEL_ELEMENTS);
-    
-    // See if there is data at the requested time.
-    if(m_TimeHistory[nearestTimeIndex] != _requestedTime)
+    for (int ii = 0; ii < numDataPoints; ++ii)
     {
-        // Determine if there is currently an interpolation through the requested point.
-        //	if there isn't, create one, then evaluate the interpolation at the requested data point.
-        while(m_OrbitInterpolations.capacity() < nearestTimeIndex)
-        {
-            m_OrbitInterpolations.reserve(m_OrbitHistory.capacity() + HISTORY_RESERVE_SIZE);
-        }
-        // Check to see if the data is initialized to hold an interpolation
-        if(!m_OrbitInterpolations[nearestTimeIndex])
-        {            
-            // fill in the 'missing' interpolations
-            for(int kk = m_OrbitInterpolations.size(); kk < nearestTimeIndex; ++kk)
-                    m_OrbitInterpolations.push_back(m_OriginalInterpolator->NewPointer());
-
-            m_OrbitInterpolations.push_back(m_OriginalInterpolator->NewPointer());
-        }
-        // Calculate the interpolation parameters if necessary
-        if(!m_OrbitInterpolations[nearestTimeIndex]->GetValid())
-        {
-            for(int ii = 1; ii <= numDataPoints; ++ii) 
-            {
-                timeVector(ii) = m_TimeHistory[nearestTimeIndex - (numDataPoints/2-1) + ii].GetSeconds();
-                dataMatrix(ii,_) = ~m_OrbitHistory[nearestTimeIndex - (numDataPoints/2-1) + ii].GetStateRepresentation()->GetPositionVelocity();
-            }
-
-            m_OrbitInterpolations[nearestTimeIndex]->Interpolate(timeVector, dataMatrix); 
-        }
-
-        tempVector = m_OrbitInterpolations[nearestTimeIndex]->Evaluate(_requestedTime.GetSeconds());
-        _returnOrbitState.SetStateRepresentation(new PositionVelocity);
-        _returnOrbitState.GetStateRepresentation()->SetPositionVelocity(tempVector);
-            
-        // Set the returned orbit frame to the same as the history's stored orbit states.
-        _returnOrbitState.SetOrbitFrame((m_OrbitHistory.front()).GetOrbitFrame());
+        timeVector(VectorIndexBase + ii) = m_TimeHistory[start + ii].GetSeconds();
+        dataMatrix(MatrixIndexBase + ii, _) = ~m_OrbitHistory[start + ii].GetStateRepresentation()->GetPositionVelocity();
     }
-    else
-    { // there happens to be meshpoint data at the requested time, return it.
-         _returnOrbitState = m_OrbitHistory[nearestTimeIndex];
-    }
+    Interpolator* interpolator = m_OriginalInterpolator->NewPointer();
+    interpolator->Interpolate(timeVector, dataMatrix);
+    // Copy the values before deleting the interpolator: the returned vector can refer to its storage.
+    Vector tempVector(NUM_POSVEL_ELEMENTS);
+    tempVector(_) = interpolator->Evaluate(_requestedTime.GetSeconds());
+    delete interpolator;
 
-    return;
+    PositionVelocity posVel;
+    _returnOrbitState.SetStateRepresentation(&posVel);
+    _returnOrbitState.GetStateRepresentation()->SetPositionVelocity(tempVector);
+    // Use the same orbit frame as the stored states.
+    _returnOrbitState.SetOrbitFrame((m_OrbitHistory.front()).GetOrbitFrame());
 }
 } // close namespace O_SESSAME
 

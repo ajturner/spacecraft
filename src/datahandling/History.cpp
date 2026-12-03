@@ -18,7 +18,27 @@ History::History() : m_OriginalInterpolator(new LinearInterpolator)
     ResetHistory();
     m_TimeHistory.reserve(HISTORY_RESERVE_SIZE);
     m_TimeInterpolations.reserve(HISTORY_RESERVE_SIZE);
-    m_TimeInterpolations.front() = NULL;
+    // The 2003 version wrote to front() of this empty vector, which is undefined behavior.
+}
+
+History::History(const History& _other)
+    : m_TimeHistory(_other.m_TimeHistory),
+      m_OriginalInterpolator(_other.m_OriginalInterpolator ? _other.m_OriginalInterpolator->Clone() : NULL)
+{
+    // The 2003 class had no copy constructor, so a copy shared and later double-deleted the interpolator.
+}
+
+History& History::operator=(const History& _other)
+{
+    if (this != &_other)
+    {
+        m_TimeHistory = _other.m_TimeHistory;
+        Interpolator* copy = _other.m_OriginalInterpolator ? _other.m_OriginalInterpolator->Clone() : NULL;
+        delete m_OriginalInterpolator;
+        m_OriginalInterpolator = copy;
+        m_TimeInterpolations.clear();
+    }
+    return *this;
 }
 
 History::~History()
@@ -144,6 +164,22 @@ vector<ssfTime>::difference_type  History::GetState(const ssfTime& _requestedTim
     }
     */
     return nearestTimeIndex;
+}
+
+vector<ssfTime>::difference_type History::GetInterpolationWindowStart(const ssfTime& _requestedTime, int _numPoints) const
+{
+    const vector<ssfTime>::difference_type n = m_TimeHistory.size();
+    if (n < _numPoints || _numPoints < 1)
+        return -1;
+    // first stored time >= requested time
+    vector<ssfTime>::const_iterator it = std::find_if(m_TimeHistory.begin(), m_TimeHistory.end(),
+                                                      [&](const ssfTime& t) { return t >= _requestedTime; });
+    vector<ssfTime>::difference_type upper = std::distance(m_TimeHistory.begin(), it);
+    // For two points this gives the bracketing pair [upper-1, upper].
+    vector<ssfTime>::difference_type start = upper - _numPoints / 2;
+    if (start < 0) start = 0;
+    if (start > n - _numPoints) start = n - _numPoints;
+    return start;
 }
 
 void History::SetInterpolator(Interpolator* _newInterpolator)

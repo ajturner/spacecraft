@@ -121,59 +121,50 @@ void AttitudeHistory::GetState(const ssfTime& _requestedTime, Rotation& _returnR
     int RotVectorSize = QUATERNION_SIZE;
     int AngVelVectorSize = (m_AttitudeHistory.back()).GetAngularVelocity().getIndexBound();
  
-    // History::GetState returns the index of the nearest state.
-    vector<ssfTime>::difference_type nearestTimeIndex = History::GetState(_requestedTime);
- 
-    int numDataPoints = 0;
-    if(m_OriginalInterpolator)
-        numDataPoints = m_OriginalInterpolator->GetNumberDataPoints();
-    else /*! \todo implement better error handling strategy */
+    // Rewritten in 2026: see OrbitHistory::GetState for the problems in the 2003 version.
+    if (m_AttitudeHistory.empty() || !m_OriginalInterpolator)
         return;
+
+    vector<ssfTime>::iterator it = std::find(m_TimeHistory.begin(), m_TimeHistory.end(), _requestedTime);
+    if (it != m_TimeHistory.end())
+    {
+        const vector<ssfTime>::difference_type k = std::distance(m_TimeHistory.begin(), it);
+        _returnRotation = m_AttitudeHistory[k].GetRotation();
+        _returnAngVelVector = m_AttitudeHistory[k].GetAngularVelocity();
+        return;
+    }
+
+    const int numDataPoints = m_OriginalInterpolator->GetNumberDataPoints();
+    const vector<ssfTime>::difference_type start = GetInterpolationWindowStart(_requestedTime, numDataPoints);
+    if (start < 0)
+    {
+        _returnRotation = m_AttitudeHistory.back().GetRotation();
+        _returnAngVelVector = m_AttitudeHistory.back().GetAngularVelocity();
+        return;
+    }
+
     Vector timeVector(numDataPoints);
     Matrix dataMatrix(numDataPoints, RotVectorSize+AngVelVectorSize);
-    Vector tempVector(RotVectorSize+AngVelVectorSize);
-    
-    // See if there is data at the requested time.
-    if(m_TimeHistory[nearestTimeIndex] != _requestedTime)
+    for (int ii = 0; ii < numDataPoints; ++ii)
     {
-        // Determine if there is currently an interpolation through the requested point.
-        //	if there isn't, create one, then evaluate the interpolation at the requested data point.
-        while(m_AttitudeInterpolations.capacity() < nearestTimeIndex)
-        {
-            m_AttitudeInterpolations.reserve(m_AttitudeHistory.capacity() + HISTORY_RESERVE_SIZE);
-        }
-        // Check to see if the data is initialized to hold an interpolation
-        if(!m_AttitudeInterpolations[nearestTimeIndex])
-        {            
-            // fill in the 'missing' interpolations
-            for(int kk = m_AttitudeInterpolations.size(); kk < nearestTimeIndex; ++kk)
-                    m_AttitudeInterpolations.push_back(m_OriginalInterpolator->NewPointer());
-
-            m_AttitudeInterpolations.push_back(m_OriginalInterpolator->NewPointer());
-        }
-        // Calculate the interpolation parameters if necessary
-        if(!m_AttitudeInterpolations[nearestTimeIndex]->GetValid())
-        {
-            for(int ii = 1; ii <= numDataPoints; ++ii) 
-            {
-                timeVector(ii) = m_TimeHistory[nearestTimeIndex - (numDataPoints/2-1) + ii].GetSeconds();
-                dataMatrix(ii,_(1,RotVectorSize)) = ~m_AttitudeHistory[nearestTimeIndex - (numDataPoints/2-1) + ii].GetRotation().GetRotation(Quaternion_Type);
-                dataMatrix(ii,_(RotVectorSize+1,RotVectorSize+AngVelVectorSize)) = ~m_AttitudeHistory[nearestTimeIndex - (numDataPoints/2-1) + ii].GetAngularVelocity();
-            }
-
-            m_AttitudeInterpolations[nearestTimeIndex]->Interpolate(timeVector, dataMatrix); 
-        }
-
-        tempVector = m_AttitudeInterpolations[nearestTimeIndex]->Evaluate(_requestedTime.GetSeconds());
-        _returnRotation.Set(Quaternion(~tempVector(_(1,4))));
-        _returnAngVelVector(_)  = tempVector(_(5,7));
+        timeVector(VectorIndexBase + ii) = m_TimeHistory[start + ii].GetSeconds();
+        dataMatrix(MatrixIndexBase + ii, _(1,RotVectorSize)) = ~m_AttitudeHistory[start + ii].GetRotation().GetRotation(Quaternion_Type);
+        dataMatrix(MatrixIndexBase + ii, _(RotVectorSize+1,RotVectorSize+AngVelVectorSize)) = ~m_AttitudeHistory[start + ii].GetAngularVelocity();
     }
-    else
-    { // there happens to be meshpoint data at the requested time, return it.
-        _returnRotation = m_AttitudeHistory[nearestTimeIndex].GetRotation();
-        _returnAngVelVector =  m_AttitudeHistory[nearestTimeIndex].GetAngularVelocity();
-    }
+    Interpolator* interpolator = m_OriginalInterpolator->NewPointer();
+    interpolator->Interpolate(timeVector, dataMatrix);
+    // Copy the values before deleting the interpolator: the returned vector can refer to its storage.
+    Vector tempVector(RotVectorSize+AngVelVectorSize);
+    tempVector(_) = interpolator->Evaluate(_requestedTime.GetSeconds());
+    delete interpolator;
 
+    // Component-wise interpolation of the quaternion; Quaternion::Set renormalizes it.
+    // Elements are read one at a time: in the matrix library, the transpose of a sub-vector
+    // view ("~v(_(1,4))") released the parent vector's storage when the temporary was destroyed.
+    _returnRotation.Set(Quaternion(tempVector(1), tempVector(2), tempVector(3), tempVector(4)));
+    if (_returnAngVelVector.getIndexCount() != 3) _returnAngVelVector.initialize(3);
+    for (int k = 0; k < 3; ++k)
+        _returnAngVelVector(VectorIndexBase + k) = tempVector(RotVectorSize + 1 + k);
     return;
 }
 
