@@ -19,24 +19,29 @@
 #include "OrbitState.h"
 #include "orbitframes/OrbitFrameIJK.h"
 
-// Force function that will be called each timestep
-Vector GravityForceFunction(ssfTime* _currentTime, OrbitState* _currentOrbitState, AttitudeState* _currentAttitudeState, EnvFuncParamaterType _parameterList)
+#include "Disturbances/SimpleAerodynamicDisturbances.h"
+
+// Force function that will be called each timestep.
+// Signatures must match pt2EnvFunc exactly (const references); the 2003 version used pointers,
+// which only compiled with -fpermissive and crashed at run time.
+Vector GravityForceFunction(const ssfTime& _currentTime, const OrbitState& _currentOrbitState, const AttitudeState& _currentAttitudeState, const EnvFuncParamaterType& _parameterList)
 {
-    Vector state = _currentOrbitState->GetState();
+    Vector state = _currentOrbitState.GetState();
     Vector Forces(3);
     Vector Position(3); Position(_) = state(_(VectorIndexBase,VectorIndexBase+2));
-    Forces = -398600.441 / pow(norm2(Position),3) * Position;
+    Forces = -398600.4418 / pow(norm2(Position),3) * Position;
     return Forces;
 }
 
-Vector DragForceFunction(ssfTime* _currentTime, OrbitState* _currentOrbitState, AttitudeState* _currentAttitudeState, EnvFuncParamaterType _parameterList)
+// Drag with a constant density. Parameter [0] is the ballistic coefficient (kg/m^2).
+Vector DragForceFunction(const ssfTime& _currentTime, const OrbitState& _currentOrbitState, const AttitudeState& _currentAttitudeState, const EnvFuncParamaterType& _parameterList)
 {
-    Vector Forces(3);
-    double BC = *(reinterpret_cast<double*>(_parameterList[1]));
-    Vector Vrel(3); Vrel = _currentOrbitState->GetState()(_(VectorIndexBase+3,VectorIndexBase+5));
-    double Vrel_mag = norm2(Vrel);
-    Forces = -1/2 *1 / BC * pow(Vrel_mag,2) * Vrel / Vrel_mag; 
-    return Forces;
+    const double BC = *(reinterpret_cast<double*>(_parameterList[0]));
+    const double rho = 1.13e-12; // kg/m^3, roughly 500 km altitude
+    Vector state = _currentOrbitState.GetState();
+    Vector Position(3); Position(_) = state(_(VectorIndexBase,VectorIndexBase+2));
+    Vector Velocity(3); Velocity(_) = state(_(VectorIndexBase+3,VectorIndexBase+5));
+    return SimpleDragAcceleration(Position, Velocity, rho, BC);
 }
 
 int main()

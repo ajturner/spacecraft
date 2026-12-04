@@ -64,6 +64,10 @@ public:
     /*! \brief Default Deconstructor
         */
     virtual ~History();
+    /*! \brief Copy a history, including a clone of its interpolator. */
+    History(const History& _other);
+    /*! \brief Assign a history, including a clone of its interpolator. */
+    History& operator=(const History& _other);
     
     /*! \brief Add a time (in seconds) to the stored history.
         *
@@ -113,6 +117,14 @@ public:
         *	interpolations between meshpoints.
         */
     virtual void SetInterpolator(Interpolator* _newInterpolator);
+
+    /*! \brief Index of the first of _numPoints stored points to use when interpolating at _requestedTime.
+     *
+     * The window is centered on the requested time and clamped to the stored range, so a request
+     * outside the stored interval uses (and extrapolates) the first or last window.
+     * @return start index, or -1 if fewer than _numPoints states are stored.
+     */
+    vector<ssfTime>::difference_type GetInterpolationWindowStart(const ssfTime& _requestedTime, int _numPoints) const;
     
 protected:
     /*! \brief Returns the nearest stored,lower mesh point to the requested time.

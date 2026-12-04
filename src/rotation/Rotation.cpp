@@ -549,8 +549,64 @@ void DirectionCosineMatrix::Set(const Quaternion& _qIn)
         */
 Vector DirectionCosineMatrix::GetEulerAngles(const int& _Sequence) const
 {
-    /*! \todo Implement DCM::GetEulerAngles function */
-    return Vector(EULERANGLES_SIZE);
+    // The DCM is passive: for sequence "d1 d2 d3", C = R_d3(t3) R_d2(t2) R_d1(t1) (see Set()).
+    // A passive rotation R_x(t) equals the active rotation by -t, so C is the active product
+    // A_i(a) A_j(b) A_k(c) with (i,j,k) = (d3,d2,d1) and (a,b,c) = (-t3,-t2,-t1).
+    // The extraction below is the standard one for active products (Shoemake, Graphics Gems IV).
+    Vector Angles(EULERANGLES_SIZE);
+    Angles.setToValue(0.0);
+    const int d1 = _Sequence / 100, d2 = (_Sequence / 10) % 10, d3 = _Sequence % 10;
+    if (d1 < 1 || d1 > 3 || d2 < 1 || d2 > 3 || d3 < 1 || d3 > 3 || d1 == d2 || d2 == d3)
+        return Angles;   // not a valid Euler sequence
+
+    const int i = d3 - 1, j = d2 - 1, k = d1 - 1;
+    const DirectionCosineMatrix& C = *this;
+    #define OS_M(r, c) C(MatrixIndexBase + (r), MatrixIndexBase + (c))
+    double a, b, c;
+    if (i != k)
+    {   // Tait-Bryan sequence (all three axes different)
+        const double s = ((i == 0 && j == 1) || (i == 1 && j == 2) || (i == 2 && j == 0)) ? 1.0 : -1.0;
+        double sb = s * OS_M(i, k);
+        if (sb > 1.0) sb = 1.0;
+        if (sb < -1.0) sb = -1.0;
+        b = asin(sb);
+        if (1.0 - fabs(sb) < 1e-10)
+        {   // Singular (middle angle +/-90 deg): only a combination of the outer angles is defined.
+            // Fix c = 0 and recover a from column j, which equals A_i(a) e_j.
+            c = 0.0;
+            a = atan2(s * OS_M(k, j), OS_M(j, j));
+        }
+        else
+        {
+            a = atan2(-s * OS_M(j, k), OS_M(k, k));
+            c = atan2(-s * OS_M(i, j), OS_M(i, i));
+        }
+    }
+    else
+    {   // Proper Euler sequence (first and last axes the same)
+        const int l = 3 - i - j;
+        const double s = ((i == 0 && j == 1) || (i == 1 && j == 2) || (i == 2 && j == 0)) ? 1.0 : -1.0;
+        double cb = OS_M(i, i);
+        if (cb > 1.0) cb = 1.0;
+        if (cb < -1.0) cb = -1.0;
+        // Choose the branch that gives the conventional middle angle t2 = -b in [0, pi].
+        b = -acos(cb);
+        if (1.0 - fabs(cb) < 1e-10)
+        {   // Singular (middle angle 0 or 180 deg): fix c = 0 and recover a from column j.
+            c = 0.0;
+            a = atan2(s * OS_M(l, j), OS_M(j, j));
+        }
+        else
+        {
+            a = atan2(-OS_M(j, i), s * OS_M(l, i));
+            c = atan2(-OS_M(i, j), -s * OS_M(i, l));
+        }
+    }
+    #undef OS_M
+    Angles(VectorIndexBase + 0) = -c;
+    Angles(VectorIndexBase + 1) = -b;
+    Angles(VectorIndexBase + 2) = -a;
+    return Angles;
 }
 
 /*! \brief Convert the DCM to an Euler Axis and Angle.
@@ -568,24 +624,10 @@ Vector DirectionCosineMatrix::GetEulerAngles(const int& _Sequence) const
         */
 void DirectionCosineMatrix::GetEulerAxisAngle(Vector& _EulerAxis, Angle& _EulerAngle) const
 {
-    _EulerAngle = acos(0.5 * (trace(*this) - 1));
-    if(sin(_EulerAngle) != 0)
-    {
-        _EulerAxis(VectorIndexBase + 0) = ((*this)(MatrixIndexBase+1,MatrixIndexBase+2)
-                                           - (*this)(MatrixIndexBase+1,MatrixIndexBase+2))
-        / (2 * sin(_EulerAngle));
-        _EulerAxis(VectorIndexBase + 1) = ((*this)(MatrixIndexBase+2,MatrixIndexBase+0)
-                                           - (*this)(MatrixIndexBase+0,MatrixIndexBase+2))
-            / (2 * sin(_EulerAngle));
-        _EulerAxis(VectorIndexBase + 2) = ((*this)(MatrixIndexBase+0,MatrixIndexBase+1)
-                                           - (*this)(MatrixIndexBase+0,MatrixIndexBase+1))
-            / (2 * sin(_EulerAngle));
-    }
-    else
-    { // no rotation, or rotation of 180 degs, therefore arbitrary axis.
-        _EulerAxis.setToValue(0.0);
-        _EulerAxis(VectorIndexBase + 0) = 1;
-    }
+    // The 2003 version subtracted each matrix element from itself for two of the three axis
+    // components, so they were always zero. Going through the quaternion is also well
+    // conditioned near 180 degrees, where the skew-symmetric formula divides by sin(angle) ~ 0.
+    GetQuaternion().GetEulerAxisAngle(_EulerAxis, _EulerAngle);
     return;
 }
 
@@ -659,7 +701,7 @@ DirectionCosineMatrix DirectionCosineMatrix::operator* (DirectionCosineMatrix _D
     /*! \brief Determine the rotation of a vector by a DCM.
         * @param _DCM2 DCM to be multiplied by.
         */
-inline Vector DirectionCosineMatrix::operator* (const Vector& _vec) const 
+Vector DirectionCosineMatrix::operator* (const Vector& _vec) const 
 {
     return Matrix::operator*(_vec);
 }
@@ -667,7 +709,7 @@ inline Vector DirectionCosineMatrix::operator* (const Vector& _vec) const
     /*! \brief Determines the inverse of a DCM by taking the transpose (same operation).
         * @return Inverse (transpose) of DCM.
         */
-DirectionCosineMatrix DirectionCosineMatrix::operator~ () 
+DirectionCosineMatrix DirectionCosineMatrix::operator~ () const
 {
     return DirectionCosineMatrix(Matrix::operator~());
 }
@@ -942,8 +984,7 @@ DirectionCosineMatrix ModifiedRodriguezParameters::GetDCM() const
         */
 Vector ModifiedRodriguezParameters::GetEulerAngles(int _Sequence) const
 {
-    /*! \todo Implement ModifiedRodriguezParameters::GetEulerAngles Function */
-    return Vector(MRP_SIZE);
+    return GetDCM().GetEulerAngles(_Sequence);
 }
 
     /*! \brief Convert the MRP vector to the Euler Axis and Angle set.
@@ -1199,14 +1240,45 @@ void Quaternion::Set(const Vector& _qVector)
     */
 void Quaternion::Set(const DirectionCosineMatrix& _DCM)
 {
-    (*this)(VectorIndexBase+3) = 0.5 * sqrt(1 + trace(_DCM));
-    (*this)(VectorIndexBase+0) = _DCM(MatrixIndexBase+1,MatrixIndexBase+2)
-        - _DCM(MatrixIndexBase+2,MatrixIndexBase+1);
-    (*this)(VectorIndexBase+1) = _DCM(MatrixIndexBase+2,MatrixIndexBase+0)
-        - _DCM(MatrixIndexBase+0,MatrixIndexBase+2);
-    (*this)(VectorIndexBase+2) = _DCM(MatrixIndexBase+0,MatrixIndexBase+1)
-        - _DCM(MatrixIndexBase+1,MatrixIndexBase+0);
-    (*this)(_(VectorIndexBase,VectorIndexBase+2)) /= (4 * (*this)(VectorIndexBase+3));
+    // Shepperd's method: start from the largest of 4q4^2, 4q1^2, 4q2^2, 4q3^2 so the division
+    // is well conditioned. The 2003 version always divided by q4, which is zero at half turns.
+    #define OS_C(r, c) _DCM(MatrixIndexBase + (r) - 1, MatrixIndexBase + (c) - 1)
+    const double tr = OS_C(1,1) + OS_C(2,2) + OS_C(3,3);
+    double q1, q2, q3, q4;
+    if (tr >= OS_C(1,1) && tr >= OS_C(2,2) && tr >= OS_C(3,3))
+    {
+        q4 = 0.5 * sqrt(1.0 + tr);
+        q1 = (OS_C(2,3) - OS_C(3,2)) / (4.0 * q4);
+        q2 = (OS_C(3,1) - OS_C(1,3)) / (4.0 * q4);
+        q3 = (OS_C(1,2) - OS_C(2,1)) / (4.0 * q4);
+    }
+    else if (OS_C(1,1) >= OS_C(2,2) && OS_C(1,1) >= OS_C(3,3))
+    {
+        q1 = 0.5 * sqrt(1.0 + OS_C(1,1) - OS_C(2,2) - OS_C(3,3));
+        q2 = (OS_C(1,2) + OS_C(2,1)) / (4.0 * q1);
+        q3 = (OS_C(1,3) + OS_C(3,1)) / (4.0 * q1);
+        q4 = (OS_C(2,3) - OS_C(3,2)) / (4.0 * q1);
+    }
+    else if (OS_C(2,2) >= OS_C(3,3))
+    {
+        q2 = 0.5 * sqrt(1.0 - OS_C(1,1) + OS_C(2,2) - OS_C(3,3));
+        q1 = (OS_C(1,2) + OS_C(2,1)) / (4.0 * q2);
+        q3 = (OS_C(2,3) + OS_C(3,2)) / (4.0 * q2);
+        q4 = (OS_C(3,1) - OS_C(1,3)) / (4.0 * q2);
+    }
+    else
+    {
+        q3 = 0.5 * sqrt(1.0 - OS_C(1,1) - OS_C(2,2) + OS_C(3,3));
+        q1 = (OS_C(1,3) + OS_C(3,1)) / (4.0 * q3);
+        q2 = (OS_C(2,3) + OS_C(3,2)) / (4.0 * q3);
+        q4 = (OS_C(1,2) - OS_C(2,1)) / (4.0 * q3);
+    }
+    #undef OS_C
+    if (q4 < 0.0) { q1 = -q1; q2 = -q2; q3 = -q3; q4 = -q4; }   // keep the scalar part non-negative
+    (*this)(VectorIndexBase+0) = q1;
+    (*this)(VectorIndexBase+1) = q2;
+    (*this)(VectorIndexBase+2) = q3;
+    (*this)(VectorIndexBase+3) = q4;
     Normalize();
     return;
 }
@@ -1274,8 +1346,7 @@ DirectionCosineMatrix Quaternion::GetDCM() const
         */
 Vector Quaternion::GetEulerAngles(const int& _Sequence) const
 {
-    /*! \todo Implement Quaternion::GetEulerAngles function */
-    return Vector(EULERANGLES_SIZE);
+    return GetDCM().GetEulerAngles(_Sequence);
 }
 
 
@@ -1290,8 +1361,24 @@ Vector Quaternion::GetEulerAngles(const int& _Sequence) const
 Vector Quaternion::GetEulerAxisAngle(Vector& _EulerAxis, Angle& _EulerAngle) const
 {
     Vector returnVector(EULERAXIS_SIZE + 1);
-    _EulerAngle = 2.0 * acos((*this)(VectorIndexBase+3));
-    _EulerAxis = (*this)(_(VectorIndexBase+0,VectorIndexBase+2)) * sin(0.5 * _EulerAngle);
+    // angle = 2 atan2(|q_vec|, q4), axis = q_vec / |q_vec|. The 2003 version multiplied by
+    // sin(angle/2) where it should divide.
+    const double q1 = (*this)(VectorIndexBase+0), q2 = (*this)(VectorIndexBase+1);
+    const double q3 = (*this)(VectorIndexBase+2), q4 = (*this)(VectorIndexBase+3);
+    const double vecNorm = sqrt(q1*q1 + q2*q2 + q3*q3);
+    _EulerAngle = 2.0 * atan2(vecNorm, q4);
+    if (_EulerAxis.getIndexCount() != EULERAXIS_SIZE) _EulerAxis.initialize(EULERAXIS_SIZE);
+    if (vecNorm > 0.0)
+    {
+        _EulerAxis(VectorIndexBase+0) = q1 / vecNorm;
+        _EulerAxis(VectorIndexBase+1) = q2 / vecNorm;
+        _EulerAxis(VectorIndexBase+2) = q3 / vecNorm;
+    }
+    else
+    {   // no rotation: the axis is arbitrary
+        _EulerAxis.setToValue(0.0);
+        _EulerAxis(VectorIndexBase+0) = 1.0;
+    }
     returnVector(_(VectorIndexBase,VectorIndexBase+EULERAXIS_SIZE-1)) = _EulerAxis;
     returnVector(VectorIndexBase + EULERAXIS_SIZE) = _EulerAngle;
     return returnVector;

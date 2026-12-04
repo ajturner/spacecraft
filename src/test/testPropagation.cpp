@@ -21,6 +21,7 @@
 #include "orbitstaterep/PositionVelocity.h"
 #include "orbitframes/OrbitFrameIJK.h"
 #include "Plot.h"
+#include "Disturbances/SimpleAerodynamicDisturbances.h"
 using namespace O_SESSAME;
 
 NumericPropagator* SetupPropagator();
@@ -77,9 +78,9 @@ for (int ii = 0; ii < 2 ; ++ii)
     myPropagator->Propagate(integrationTimes, myOrbit->GetStateObject().GetState(), myAttitude->GetStateObject().GetState());
 }
 
-    Matrix orbitHistory = myOrbit->GetHistory().GetHistory();
+    Matrix orbitHistory = myOrbit->GetHistoryObject().GetHistory();
     Matrix orbitPlotting = orbitHistory(_,_(MatrixIndexBase+1,MatrixIndexBase+3));
-    Matrix attitudeHistory = myAttitude->GetHistory().GetHistory();
+    Matrix attitudeHistory = myAttitude->GetHistoryObject().GetHistory();
     Matrix attitudePlotting = attitudeHistory(_,_(MatrixIndexBase,MatrixIndexBase+4));
 
 
@@ -90,11 +91,11 @@ for (int ii = 0; ii < 2 ; ++ii)
     // Store the output to file
     ofstream ofile;
     ofile.open("OrbitHistory.dat");
-    ofile << myOrbit->GetHistory().GetHistory();
+    ofile << myOrbit->GetHistoryObject().GetHistory();
     ofile.close();
     
     ofile.open("AttitudeHistory.dat");
-    ofile << myAttitude->GetHistory().GetHistory();
+    ofile << myAttitude->GetHistoryObject().GetHistory();
     ofile.close();
 
     return 0;
@@ -110,20 +111,21 @@ Vector GravityForceFunction(const ssfTime &_currentTime, const OrbitState  &_cur
 //    Vector state = _currentOrbitState.GetState();
     static Vector Forces(3);
 //    Vector Position(3); Position(_) = state(_(VectorIndexBase,VectorIndexBase+2));
-    static Vector Position(3); Position(_) = _currentOrbitState.GetState()(_(VectorIndexBase,VectorIndexBase+2));
+    Vector Position(3); Position(_) = _currentOrbitState.GetState()(_(VectorIndexBase,VectorIndexBase+2));
     Forces = -398600.441 / pow(norm2(Position),3) * Position;
     return Forces;
 }
 
 Vector DragForceFunction(const ssfTime &_currentTime, const OrbitState &_currentOrbitState, const AttitudeState &_currentAttitudeState, const EnvFuncParamaterType &_parameterList)
 {
-    static Vector Forces(3);
-    double BC = *(reinterpret_cast<double*>(_parameterList[0]));
-    static Vector Vrel(3); Vrel(_) = _currentOrbitState.GetState()(_(VectorIndexBase+3,VectorIndexBase+5));
-    double Vrel_mag = norm2(Vrel);
-    double rho = *(reinterpret_cast<double*>(_parameterList[1]));
-    Forces = -1/2 * rho / BC * pow(Vrel_mag,2) * Vrel / Vrel_mag; 
-    return Forces;
+    // Parameters: [0] ballistic coefficient (kg/m^2), [1] density (kg/m^3).
+    // The 2003 version used "-1/2 * ...", which is integer division and made drag exactly zero.
+    const double BC  = *(reinterpret_cast<double*>(_parameterList[0]));
+    const double rho = *(reinterpret_cast<double*>(_parameterList[1]));
+    Vector PosVel = _currentOrbitState.GetState();
+    Vector Position(3); Position(_) = PosVel(_(VectorIndexBase,VectorIndexBase+2));
+    Vector Velocity(3); Velocity(_) = PosVel(_(VectorIndexBase+3,VectorIndexBase+5));
+    return SimpleDragAcceleration(Position, Velocity, rho, BC);
 }
 
 Environment* SetupEnvironment()
@@ -167,8 +169,7 @@ NumericPropagator* SetupPropagator()
     attitudeIntegrator->SetNumSteps(1000);
     myProp->SetAttitudeIntegrator(attitudeIntegrator);
     
-    myProp->SetOrbitStateConversion(&myOrbitStateConvFunc);
-    myProp->SetAttitudeStateConversion(&myAttitudeStateConvFunc);
+    // State conversion functions are now set on the Orbit and Attitude objects (see SetupOrbit/SetupAttitude).
     return myProp;
 }
 
@@ -203,6 +204,7 @@ Orbit* SetupOrbit()
     myOrbit->SetStateObject(myOrbitState);
     
     myOrbit->SetDynamicsEq(&TwoBodyDynamics);
+    myOrbit->SetStateConversion(&myOrbitStateConvFunc);
     
     // Setup Parameters (ie mass, etc)
     Matrix Parameters(1,1);
@@ -218,7 +220,7 @@ Orbit* SetupOrbit()
 void myAttitudeStateConvFunc(const Matrix &_meshPoint, AttitudeState &_convertedAttitudeState)
 {
     static Vector tempQ(4); tempQ(_) = ~_meshPoint(_,_(2, 5));
-    static Vector tempVector(3); tempVector(_) = ~_meshPoint(1, _(6, 8));
+    Vector tempVector(3); tempVector(_) = ~_meshPoint(_, _(6, 8));   // "_" keeps the view's own row
     _convertedAttitudeState.SetState(Rotation(Quaternion(tempQ)), tempVector);
     return;
 }
@@ -261,6 +263,7 @@ Attitude* SetupAttitude()
 
     myAttitude->SetStateObject(myAttitudeState);
     myAttitude->SetDynamicsEq(&AttituteDynamics);
+    myAttitude->SetStateConversion(&myAttitudeStateConvFunc);
     myAttitude->SetParameters(eye(3));
     
     return myAttitude;

@@ -23,14 +23,19 @@ Vector TiltedDipoleMagneticModel::GetMagneticField(const ssfTime& _currentTime, 
                         + m_MagFieldCoeffs.CBAvgRotationRate * m_MagFieldCoeffs.modelEpoch.SecondsSinceEpoch() 
                         + m_MagFieldCoeffs.DipoleEastLongitude;
     
-    static Vector DipoleDirection(3);
+    Vector DipoleDirection(3);
         DipoleDirection(1) = sin(m_MagFieldCoeffs.DipoleCoelevation) * cos(alpha_m);
         DipoleDirection(2) = sin(m_MagFieldCoeffs.DipoleCoelevation) * sin(alpha_m);
         DipoleDirection(3) = cos(m_MagFieldCoeffs.DipoleCoelevation);
-    
-    return pow(m_MagFieldCoeffs.CBRadius,3) * m_MagFieldCoeffs.H0 
-            / pow(norm2(_PositionVector),3) 
-            * (3 * (~DipoleDirection * _PositionVector) * _PositionVector - DipoleDirection);
+
+    // B = (R^3 H0 / r^3) [3 (m . r_hat) r_hat - m]  (Wertz, Spacecraft Attitude Determination and Control, eq. H-23)
+    // The 2003 version used the full position vector in place of r_hat, which scaled the result by r^2.
+    const double r = norm2(_PositionVector);
+    Vector rHat(3); rHat = _PositionVector / r;
+    const double mDotR = DipoleDirection(1)*rHat(1) + DipoleDirection(2)*rHat(2) + DipoleDirection(3)*rHat(3);
+    Vector B(3);
+    B = pow(m_MagFieldCoeffs.CBRadius,3) * m_MagFieldCoeffs.H0 / pow(r,3) * (3.0 * mDotR * rHat - DipoleDirection);
+    return B;
     
 }
 }

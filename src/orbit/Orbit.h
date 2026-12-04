@@ -127,10 +127,10 @@ private:
     Propagator *m_pPropagator;
     
     /*! Conversion function for converting from the integrated states to an Orbit State. */
-    IntegratedOrbitStateConversionFunction m_OrbitStateConversionFunction;
+    IntegratedOrbitStateConversionFunction m_OrbitStateConversionFunction = NULL;
     
     /*! \brief Right-hand side of the orbit dynamics equation: \f$\dot{x} = RHS(t, x)\f$ */
-    odeFunctor m_OrbitDynamicsEq;
+    odeFunctor m_OrbitDynamicsEq = NULL;
 
     /*! \brief Is the orbit integrateable? (true if it is, false if is not) */
     bool m_Integrateable;

@@ -38,6 +38,11 @@ int main()
         double propStep = 60; // s
             cout << "Propagation step (secs): " << flush;
             cin >> propStep;
+        if (!cin || propTime <= 0 || propStep <= 0)
+        {
+            cerr << "Propagation time and step must be positive numbers." << endl;
+            return 1;
+        }
         vector<ssfTime> integrationTimes;
         ssfTime begin(0);
         ssfTime end(begin + propStep);

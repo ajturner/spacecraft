@@ -18,7 +18,27 @@ History::History() : m_OriginalInterpolator(new LinearInterpolator)
     ResetHistory();
     m_TimeHistory.reserve(HISTORY_RESERVE_SIZE);
     m_TimeInterpolations.reserve(HISTORY_RESERVE_SIZE);
-    m_TimeInterpolations.front() = NULL;
+    // The 2003 version wrote to front() of this empty vector, which is undefined behavior.
+}
+
+History::History(const History& _other)
+    : m_TimeHistory(_other.m_TimeHistory),
+      m_OriginalInterpolator(_other.m_OriginalInterpolator ? _other.m_OriginalInterpolator->Clone() : NULL)
+{
+    // The 2003 class had no copy constructor, so a copy shared and later double-deleted the interpolator.
+}
+
+History& History::operator=(const History& _other)
+{
+    if (this != &_other)
+    {
+        m_TimeHistory = _other.m_TimeHistory;
+        Interpolator* copy = _other.m_OriginalInterpolator ? _other.m_OriginalInterpolator->Clone() : NULL;
+        delete m_OriginalInterpolator;
+        m_OriginalInterpolator = copy;
+        m_TimeInterpolations.clear();
+    }
+    return *this;
 }
 
 History::~History()
@@ -42,7 +62,7 @@ vector<ssfTime>::difference_type History::AppendHistory(const vector<ssfTime> &_
     vector<ssfTime>::const_iterator iter;
     
     // Determine if there is already a time history that overlaps with the appending time
-    vector<ssfTime>::iterator replacementTime = std::find_if(m_TimeHistory.begin(), m_TimeHistory.end(), bind2nd(greater_equal<ssfTime>(), *(_appendTime.begin())));
+    vector<ssfTime>::iterator replacementTime = std::find_if(m_TimeHistory.begin(), m_TimeHistory.end(), [&](const ssfTime& t) { return t >= *(_appendTime.begin()); });   // std::bind2nd was removed in C++17
     vector<ssfTime>::difference_type retDistance = 0;
 
     // If there is an overlap, delete the times following the overlap point.
@@ -84,7 +104,7 @@ Matrix History::GetHistory()
 vector<ssfTime>::difference_type  History::GetState(const ssfTime& _requestedTime)
 {
     // Find the nearest (lower) corresponding time point
-    vector<ssfTime>::iterator nearestTimeIterator = find_if(m_TimeHistory.begin(), m_TimeHistory.end(), bind2nd(greater_equal<ssfTime>(), _requestedTime));
+    vector<ssfTime>::iterator nearestTimeIterator = find_if(m_TimeHistory.begin(), m_TimeHistory.end(), [&](const ssfTime& t) { return t >= _requestedTime; });   // std::bind2nd was removed in C++17
     // Store the distance from the first matching data point to the end
     vector<ssfTime>::difference_type nearestTimeIndex = distance(m_TimeHistory.begin(), nearestTimeIterator);
 
@@ -144,6 +164,22 @@ vector<ssfTime>::difference_type  History::GetState(const ssfTime& _requestedTim
     }
     */
     return nearestTimeIndex;
+}
+
+vector<ssfTime>::difference_type History::GetInterpolationWindowStart(const ssfTime& _requestedTime, int _numPoints) const
+{
+    const vector<ssfTime>::difference_type n = m_TimeHistory.size();
+    if (n < _numPoints || _numPoints < 1)
+        return -1;
+    // first stored time >= requested time
+    vector<ssfTime>::const_iterator it = std::find_if(m_TimeHistory.begin(), m_TimeHistory.end(),
+                                                      [&](const ssfTime& t) { return t >= _requestedTime; });
+    vector<ssfTime>::difference_type upper = std::distance(m_TimeHistory.begin(), it);
+    // For two points this gives the bracketing pair [upper-1, upper].
+    vector<ssfTime>::difference_type start = upper - _numPoints / 2;
+    if (start < 0) start = 0;
+    if (start > n - _numPoints) start = n - _numPoints;
+    return start;
 }
 
 void History::SetInterpolator(Interpolator* _newInterpolator)

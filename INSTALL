@@ -1,10 +1,10 @@
-OPEN-SESSAME Version 1.0
+OPEN-SESSAME
 
-Please read the installation section of the manual 
-(http://spacecraft.sourceforge.net/install.html) for instructions.
+See README.md for build and test instructions:
 
-Make sure to have QTDIR set to your local QT installation:
-# export QTDIR=/usr/share/qt/
+    cmake -S . -B build
+    cmake --build build
+    ctest --test-dir build --output-on-failure
 
---------
-Andrew J. Turner (19 May 2003)
+The original 2003 qmake/Jam/Make build files are kept for reference but are
+not maintained. The original installation notes are in README.2003.

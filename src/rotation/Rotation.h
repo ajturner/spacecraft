@@ -189,11 +189,11 @@ public:
     
     DirectionCosineMatrix operator- (const DirectionCosineMatrix& _DCM2) const;
 
-    inline DirectionCosineMatrix operator* (DirectionCosineMatrix _DCM2) const;
+    DirectionCosineMatrix operator* (DirectionCosineMatrix _DCM2) const;
 
-    inline Vector operator* (const Vector& _vec) const;
+    Vector operator* (const Vector& _vec) const;
 
-    inline DirectionCosineMatrix operator~ ();
+    DirectionCosineMatrix operator~ () const;
     
 };
 
@@ -450,15 +450,15 @@ public:
     Vector GetRotation(const RotationType& _type, const int& _Sequence = 123) const;
     
     // ROTATION OPERATORS
-    Rotation Rotation::operator* (const Rotation& _rot2) const;
+    Rotation operator* (const Rotation& _rot2) const;
 
-    Vector Rotation::operator* (const Vector& _vec) const;
+    Vector operator* (const Vector& _vec) const;
     
-    Rotation Rotation::operator~ () const;
+    Rotation operator~ () const;
 
-    Rotation Rotation::operator+ (const Rotation& _rot2) const;
+    Rotation operator+ (const Rotation& _rot2) const;
 
-    Rotation Rotation::operator- (const Rotation& _rot2) const;
+    Rotation operator- (const Rotation& _rot2) const;
     // end of RotationOperators
 
 private:
@@ -466,7 +466,7 @@ private:
         Quaternion m_quaternion;
         
         /*! \brief Handed-ness of the rotation, either LEFT_HANDED or RIGHT_HANDED */
-        RotationSense m_RotationSense;
+        RotationSense m_RotationSense = RIGHT_HAND;   // was uninitialized in every constructor but the default one
 
 };
 }

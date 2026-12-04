@@ -1,6 +1,7 @@
 #include "cammva.h"
 #include "mvagph.h"
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>

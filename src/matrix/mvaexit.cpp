@@ -15,7 +15,8 @@
 #include "string.h"
 #include "stdlib.h"
 #include "stdio.h"
-#include "iostream.h"
+#include <iostream>
+using namespace std;
 #ifndef __BCPLUSPLUS__
 void CAMmvaExit()
 {

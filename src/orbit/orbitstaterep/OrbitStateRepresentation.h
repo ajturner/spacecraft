@@ -45,6 +45,9 @@ namespace O_SESSAME {
 class OrbitStateRepresentation
 {
 public:
+    /*! \brief Virtual destructor so representations are destroyed correctly through a base pointer. */
+    virtual ~OrbitStateRepresentation() {}
+
     /*! \brief Set the orbit representation using position and velocity components.
         * @param _Position 3-element vector of position components. (km)
         * @param _Velocity 3-element vector of vector components. (km/s)

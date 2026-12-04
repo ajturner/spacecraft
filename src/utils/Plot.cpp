@@ -11,78 +11,147 @@
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Plot.h"
+#include <unistd.h>
+
 namespace O_SESSAME {
 
-Plot::Plot()
+bool PlottingAvailable()
 {
-    m_pipeVar = popen("gnuplot","w");
-        
-    char tmpname[L_tmpnam];
-    m_dataFilename = tmpnam(tmpname);
-    
-    return;
+    static int available = -1;
+    if (available < 0)
+    {
+        if (getenv("OSESSAME_NO_PLOT") != NULL)
+            available = 0;
+        else
+            available = (system("command -v gnuplot > /dev/null 2>&1") == 0) ? 1 : 0;
+        if (!available)
+            std::cout << "(plotting skipped: gnuplot not found or OSESSAME_NO_PLOT set)" << std::endl;
+    }
+    return available == 1;
 }
+
+std::string WritePlotDataFile(const Matrix &_data)
+{
+    char name[] = "/tmp/osessame_plot_XXXXXX";
+    int fd = mkstemp(name);
+    if (fd < 0)
+        return std::string();
+    close(fd);
+    std::ofstream ofile(name);
+    ofile << _data;
+    ofile.close();
+    return std::string(name);
+}
+
+Plot::Plot() : m_pipeVar(NULL)
+{
+    if (PlottingAvailable())
+        m_pipeVar = popen("gnuplot", "w");
+}
+
 Plot::~Plot()
 {
-    // delete data file
-    pclose(m_pipeVar); // close pipe when you are finished with plotting
-    return;
+    if (m_pipeVar)
+        pclose(m_pipeVar);   // waits for gnuplot to finish before its data files are removed
+    for (size_t ii = 0; ii < m_dataFilenames.size(); ++ii)
+        remove(m_dataFilenames[ii].c_str());
 }
-Plot::Plot(const Matrix &_data)
+
+// The 2003 constructors called "Plot();" in their body, which only creates a temporary
+// object and left m_pipeVar uninitialized. Delegate to the default constructor instead.
+Plot::Plot(const Matrix &_data) : Plot()
 {
-    Plot();
     AddPlot(_data);
-    return;
 }
-Plot::Plot(const Matrix &_data, int _cols[], const int &_numCols)
+
+Plot::Plot(const Matrix &_data, int _cols[], const int &_numCols) : Plot()
 {
-    Plot();
     AddPlot(_data, _cols, _numCols);
 }
 
 void Plot::AddPlot(const Matrix &_data)
 {
-	std::ofstream ofile;
-    ofile.open(m_dataFilename);
-    ofile << _data;
-    ofile.close();
-    
-    fprintf(m_pipeVar, "plot '%s' with linespoints\n", m_dataFilename);
+    if (!m_pipeVar) return;
+    // Write each data set to its own file so later calls do not plot stale data.
+    const std::string filename = WritePlotDataFile(_data);
+    if (filename.empty()) return;
+    m_dataFilenames.push_back(filename);
+    fprintf(m_pipeVar, "plot '%s' with linespoints\n", filename.c_str());
+    for (int ii = MatrixIndexBase+2; ii < MatrixIndexBase + _data[MatrixColsIndex].getIndexBound(); ++ii)
+        fprintf(m_pipeVar, "replot '%s' using 1:%i with linespoints\n", filename.c_str(), ii);
     fflush(m_pipeVar);
-    for(int ii = MatrixIndexBase+2;ii < MatrixIndexBase + _data[MatrixColsIndex].getIndexBound();++ii)
-    {
-        fprintf(m_pipeVar, "replot '%s' using 1:%i with linespoints\n", m_dataFilename, ii);
-        fflush(m_pipeVar);
-    }
-    fflush(m_pipeVar); // pipes are buffered, so flush buffer after you are finished
-    return;
 }
 
 void Plot::AddPlot(const Matrix &_data, int _cols[], const int &_numCols)
 {
-    for(int ii = 0;ii < _numCols;++ii)
-    {
-        fprintf(m_pipeVar, "replot '%s' using 1:%i with linespoints\n", m_dataFilename, ii);
-        fflush(m_pipeVar);
-    }    
-    return;
+    if (!m_pipeVar) return;
+    const std::string filename = WritePlotDataFile(_data);
+    if (filename.empty()) return;
+    m_dataFilenames.push_back(filename);
+    for (int ii = 0; ii < _numCols; ++ii)
+        fprintf(m_pipeVar, "%s '%s' using 1:%i with linespoints\n",
+                (ii == 0 ? "plot" : "replot"), filename.c_str(), _cols[ii]);
+    fflush(m_pipeVar);
 }
 
 void Plot::Title(const char *_titleString)
 {
+    if (!m_pipeVar) return;
     fprintf(m_pipeVar, "set title '%s' \n", _titleString);
     fflush(m_pipeVar);
-    return;
 }
 
 void Plot::Set(const char *_parameterName, const char *_values)
 {
-    return;
+    if (!m_pipeVar) return;
+    fprintf(m_pipeVar, "set %s %s\n", _parameterName, _values);
+    fflush(m_pipeVar);
 }
+
 void Plot::Command(const char *_stringCommand)
 {
-    return;
+    if (!m_pipeVar) return;
+    fprintf(m_pipeVar, "%s\n", _stringCommand);
+    fflush(m_pipeVar);
 }
+
+namespace {
+    void WaitForKey()
+    {
+        std::cout << "Enter a key and press enter to continue..." << std::flush;
+        char dummy;
+        std::cin >> dummy;
+    }
+}
+
+void Plot2D(const Matrix &_data)
+{
+    if (!PlottingAvailable()) return;
+    FILE* pipeVar = popen("gnuplot", "w");
+    if (!pipeVar) return;
+    std::string filename = WritePlotDataFile(_data);
+    fprintf(pipeVar, "plot '%s' with linespoints\n", filename.c_str());
+    for (int ii = MatrixIndexBase+2; ii < MatrixIndexBase + _data[MatrixColsIndex].getIndexBound(); ++ii)
+        fprintf(pipeVar, "replot '%s' using 1:%i with linespoints\n", filename.c_str(), ii);
+    fflush(pipeVar);
+    WaitForKey();
+    pclose(pipeVar);
+    remove(filename.c_str());
+}
+
+void Plot3D(const Matrix &_data)
+{
+    if (!PlottingAvailable()) return;
+    FILE* pipeVar = popen("gnuplot", "w");
+    if (!pipeVar) return;
+    std::string filename = WritePlotDataFile(_data);
+    fprintf(pipeVar, "splot '%s' with lines\n", filename.c_str());
+    fflush(pipeVar);
+    WaitForKey();
+    pclose(pipeVar);
+    remove(filename.c_str());
+}
+
 } // close namespace O_SESSAME
 
 // Do not change the comments below - they will be added automatically by CVS

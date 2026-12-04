@@ -4,7 +4,8 @@
 //******************************************************************************
 //
 
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 #include <string.h>
 #include "strctbse.h"
 #include "datahndl.h"
@@ -111,12 +112,12 @@ public :
     CAMvectorBase operator~() const;
     CAMvectorBase transpose() const;
 
-    long  CAMvectorBase::getIndexBase() const; 
-    long  CAMvectorBase::getIndexBound() const; 
-    long  CAMvectorBase::getIndexStride() const; 
-    long  CAMvectorBase::getIndexCount() const; 
-    void  CAMvectorBase::setIndexBase(long i); 
-    void  CAMvectorBase::setIndexStride(long i); 
+    long  getIndexBase() const; 
+    long  getIndexBound() const; 
+    long  getIndexStride() const; 
+    long  getIndexCount() const; 
+    void  setIndexBase(long i); 
+    void  setIndexStride(long i); 
 
 //
 //  Scaler Operations

@@ -4,7 +4,8 @@
 //******************************************************************************
 //
 
-#include <iostream.h>
+#include <iostream>
+using namespace std;
 #include "mvalngbase.h"
 #include "access.h"
 #include "mvaexit.h"

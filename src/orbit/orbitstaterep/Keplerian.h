@@ -19,12 +19,19 @@
 #include <sstream>
 using namespace std;
 
-#define MU 1	// not a good value for MU.
-#ifndef PI
 #include <math.h>
+#ifndef PI
 #define PI M_PI
 #endif
 namespace O_SESSAME {
+
+/*! Default gravitational parameter used by Keplerian conversions: Earth, EGM-96 / WGS-84 value [km^3/s^2].
+ *  Use Keplerian::SetGravitationalParameter() for other central bodies. */
+const double KEPLERIAN_DEFAULT_MU = 398600.4418;
+
+/*! Eccentricity and inclination below this value are treated as zero when choosing
+ *  the special-case elements (circular and/or equatorial orbits). */
+const double KEPLERIAN_SMALL = 1.0e-11;
 
 /*! \ingroup OrbitStateRepresentation @{ */
 #define NUM_KEPLERIAN_ELEMENTS 6 /*!< number of elements in a Keplerian state representation */
@@ -36,7 +43,7 @@ const int ARG_PERIGEE 	= VectorIndexBase + 4; /*!< position of the argument of p
 const int TRUE_ANOMALY 	= VectorIndexBase + 5; /*!< position of the true anomaly, \f$\nu\f$, in the element vector */
 /** @} */
 
-typedef struct tleStruct {
+struct tleStruct {
 	string	satName;				/*!< Satellite Name, from Line Zero */
 	int		satNumber;				/*!< Satellite Number, from Line One */
 	char	satClassification;		/*!< Almost always "U"nclassified (L1) */
@@ -81,6 +88,13 @@ public:
 	Keplerian();
     
     Keplerian(const Vector& _Elements);
+    /*! \brief Create a Keplerian representation from orbital elements for a central body with gravitational parameter _mu [km^3/s^2]. */
+    Keplerian(const Vector& _Elements, const double& _mu);
+
+    /*! \brief Set the gravitational parameter \f$\mu\f$ of the central body [km^3/s^2]. Default is Earth. */
+    void SetGravitationalParameter(const double& _mu) { m_mu = _mu; }
+    /*! \brief Return the gravitational parameter \f$\mu\f$ of the central body [km^3/s^2]. */
+    double GetGravitationalParameter() const { return m_mu; }
 
     void SetPositionVelocity(const Vector& _Position, const Vector& _Velocity);
 
@@ -124,7 +138,7 @@ public:
 /*! \brief Return the Eccentricity \f$e\f$ of the orbit position. (-) */
     inline double GetEccentricity() const {return m_OrbitalElements(ECCENTRICITY);};
 
-/*! \brief Return the Inclination \f$i\f$ of the orbit position. (-) */
+/*! \brief Return the Inclination \f$i\f$ of the orbit position. (rad) */
     inline double GetInclination() const {return m_OrbitalElements(INCLINATION);};
 
 /*! \brief Return the Longitude of the Ascending Node \f$\Omega\f$ of the orbit position. (rad) */
@@ -137,7 +151,7 @@ public:
     inline double GetTrueAnomaly() const {return m_OrbitalElements(TRUE_ANOMALY);};
 
 /*! \brief Return the Mean orbital motion \f$n\f$ of the orbit position. (rad/s) */
-    inline double GetMeanMotion() const  {return sqrt(MU/pow(GetSemimajorAxis(),3));};
+    inline double GetMeanMotion() const  {return sqrt(m_mu/pow(GetSemimajorAxis(),3));};
 
 /*! @} */
     
@@ -165,6 +179,8 @@ private:
 
 	/*! All of the non-orbital element data that's inside of a TLE. */
 	tleStruct m_tleData;
+	/*! Gravitational parameter of the central body [km^3/s^2]. */
+	double m_mu;
 };
 } // close namespace O_SESSAME
 

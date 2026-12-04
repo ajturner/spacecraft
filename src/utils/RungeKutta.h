@@ -12,7 +12,7 @@
 #ifndef RUNGEKUTTA_H
 #define RUNGEKUTTA_H
 
-#include <Matrix.h>
+#include "Matrix.h"
 
 /*! defines a pointer to a Runge-Kutta right-hand side (RHS) function */
 typedef Vector(*ptr2RKFunc)(const double &_time, const Vector &_states, const Matrix &_params);

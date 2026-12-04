@@ -17,7 +17,8 @@
 #include "Orbit.h"
 #include "OrbitState.h"
 #include "Attitude.h"
-#include <vector.h>
+#include <vector>
+using namespace std;
 using namespace std;
 using namespace O_SESSAME;
 
@@ -33,11 +34,13 @@ using namespace O_SESSAME;
 */
 static void QuaternionAngVelConvFunc(const Matrix &_meshPoint, AttitudeState &_convertedAttitudeState)
 {
-    static Vector tempQ(4); 
-    static Vector tempAngVel(3); 
+    Vector tempQ(4);
+    Vector tempAngVel(3);
     
     tempQ(_) = ~_meshPoint(_,_(2, 5));
-    tempAngVel(_) = ~_meshPoint(1, _(6, 8));
+    // Use "_" for the row: the propagator passes a one-row view that keeps the parent's row index,
+    // so a literal row 1 read the initial angular velocity for every stored state.
+    tempAngVel(_) = ~_meshPoint(_, _(6, 8));
     _convertedAttitudeState.SetState(Rotation(Quaternion(tempQ)), tempAngVel);
     return;
 }
@@ -92,24 +95,32 @@ This equation can be verified for an axis-symmetric body under torques about the
 */
 static Vector AttituteDynamics_QuaternionAngVel(const ssfTime &_time, const Vector& _integratingState, Orbit *_Orbit, Attitude *_Attitude, const Matrix &_parameters, const Functor &_torqueFuncPtr)
 {
-    static Vector stateDot(7);
-    static Matrix bMOI(3,3); 
-    static Matrix invMOI(3,3);
-    static Matrix qtemp(4,3); 
-    static Vector Tmoment(3);
-    static Vector qIn(4); 
-    static Vector wIn(3);
+    // No static locals, so the function is re-entrant.
+    Vector stateDot(7);
+    Matrix bMOI(3,3);
+    Matrix invMOI(3,3);
+    Matrix qtemp(4,3);
+    Vector Tmoment(3);
+    Vector qIn(4);
+    Vector wIn(3);
     qIn = _integratingState(_(VectorIndexBase,VectorIndexBase + 3));
     wIn = _integratingState(_(VectorIndexBase + 4,VectorIndexBase + 6));
     qIn /= norm2(qIn);
 
-//    _attitudeState->SetState(Rotation(Quaternion(qIn)), wIn);  // Need to speed up in some way
     qtemp(_(VectorIndexBase+0,VectorIndexBase+2),_(VectorIndexBase+0,VectorIndexBase+2)) = skew(qIn(_(VectorIndexBase+0,VectorIndexBase+2))) + qIn(VectorIndexBase+3) * eye(3);
     qtemp(VectorIndexBase+3, _(VectorIndexBase+0,VectorIndexBase+2)) = -(~qIn(_(VectorIndexBase+0,VectorIndexBase+2)));
 
     bMOI = _parameters(_(MatrixIndexBase+0,MatrixIndexBase+2),_(MatrixIndexBase+0,MatrixIndexBase+2));
     invMOI = _parameters(_(MatrixIndexBase+3,MatrixIndexBase+5),_(MatrixIndexBase+0,MatrixIndexBase+2));
-    Tmoment = _torqueFuncPtr.Call(_time, _Orbit->GetStateObject(), _Attitude->GetStateObject());
+    // Evaluate the torque at the attitude of the current integrator stage. The Attitude object's
+    // stored state is not updated between Runge-Kutta stages, so using it froze attitude-dependent
+    // torques (gravity gradient, magnetic control) at the start of each step.
+    // The orbit pointer may be NULL for attitude-only simulations.
+    const AttitudeState stageAttitude(Rotation(Quaternion(qIn)), wIn);
+    if (_Orbit)
+        Tmoment = _torqueFuncPtr.Call(_time, _Orbit->GetStateObject(), stageAttitude);
+    else
+        Tmoment = _torqueFuncPtr.Call(_time, OrbitState(), stageAttitude);
     
     stateDot(_(VectorIndexBase,VectorIndexBase + 3)) = 0.5 * qtemp * wIn;
     stateDot(_(VectorIndexBase + 4,VectorIndexBase + 6)) = (invMOI * (Tmoment - skew(wIn) * (bMOI * wIn)));

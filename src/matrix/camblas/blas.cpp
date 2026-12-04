@@ -5,9 +5,9 @@
 //
 int icopy_(long* n, int* ix, long* incx, int* iy, long* incy)
 {
-    register int* ixp;
-    register int* iyp;
-    register long i;
+    int* ixp;
+    int* iyp;
+    long i;
     for(i = 1, ixp = ix, iyp = iy; i <= *n; i++, ixp+=(*incx), iyp+=(*incy))
     *iyp = *ixp;
 
@@ -15,18 +15,18 @@ int icopy_(long* n, int* ix, long* incx, int* iy, long* incy)
 }
 int  lcopy_(long* n, long* ix, long* incx, long* iy, long* incy)
 {
-    register long* ixp;
-    register long* iyp;
-    register long i;
+    long* ixp;
+    long* iyp;
+    long i;
     for(i = 1, ixp = ix, iyp = iy; i <= *n;i++, ixp+=(*incx), iyp+=(*incy))
         *iyp = *ixp;
     return 0;
 };
 int  scopy_(long* n, float* ix, long* incx, float* iy, long* incy)
 {
-    register float* ixp;
-    register float* iyp;
-    register long i;
+    float* ixp;
+    float* iyp;
+    long i;
     for(i = 1, ixp = ix, iyp = iy; i <= *n;i++, ixp+=(*incx), iyp+=(*incy))
        *iyp = *ixp;
     return 0;
@@ -36,27 +36,27 @@ int  scopy_(long* n, float* ix, long* incx, float* iy, long* incy)
 
 int iscal_(long* n, int* ia, int* ix, long* incx)
 {
-    register int* ixp;
-    register int a = *ia;
-    register long i;
+    int* ixp;
+    int a = *ia;
+    long i;
     for(i = 1, ixp = ix; i <= *n; i++ , ixp+=(*incx))
     *ixp *= a;
     return 0;
 }
 int lscal_(long* n, long* la, long* ix, long* incx)
 {
-    register long* ixp;
-    register long  a = *la;
-    register long i;
+    long* ixp;
+    long  a = *la;
+    long i;
     for(i = 1, ixp = ix; i <= *n; i++ , ixp+=(*incx))
     *ixp *= a;
     return 0;
 };
 int sscal_(long* n, float* sa, float* ix, long* incx)
 {
-    register float* ixp;
-    register float a = *sa;
-    register long i;
+    float* ixp;
+    float a = *sa;
+    long i;
     for(i = 1, ixp = ix; i <= *n; i++ , ixp+=(*incx))
     *ixp *= a;
     return 0;
@@ -65,30 +65,30 @@ int sscal_(long* n, float* sa, float* ix, long* incx)
 
 int iaxpy_(long* n, int* ia, int* ix, long* incx, int* iy, long* incy)
 {
-    register int* ixp;
-    register int* iyp;
-    register int a = *ia;
-    register long i;
+    int* ixp;
+    int* iyp;
+    int a = *ia;
+    long i;
     for(i = 1, ixp = ix, iyp = iy; i  <= *n; i++, ixp+=(*incx), iyp+=(*incy))
     *iyp += a*(*ixp);
     return 0;
 }
 int laxpy_(long* n, long* la, long* ix, long* incx, long* iy, long* incy)
 {
-    register long* ixp;
-    register long* iyp;
-    register long a = *la;
-    register long i;
+    long* ixp;
+    long* iyp;
+    long a = *la;
+    long i;
     for(i = 1, ixp = ix, iyp = iy; i  <= *n; i++, ixp+=(*incx), iyp+=(*incy))
     *iyp += a*(*ixp);
     return 0;
 };
 int saxpy_(long* n, float* sa, float* ix, long* incx, float* iy, long* incy)
 {
-    register float* ixp;
-    register float* iyp;
-    register float a = *sa;
-    register long i;
+    float* ixp;
+    float* iyp;
+    float a = *sa;
+    long i;
     for(i = 1, ixp = ix, iyp = iy; i  <= *n; i++, ixp+=(*incx), iyp+=(*incy))
         *iyp += a*(*ixp);
     return 0;
@@ -101,9 +101,9 @@ int saxpy_(long* n, float* sa, float* ix, long* incx, float* iy, long* incy)
 /*
 extern "C" int dscal_(long* n, double* da, double* ix, long* incx)
 {
-    register double* ixp;
-    register double a = *da;
-    register long i;
+    double* ixp;
+    double a = *da;
+    long i;
     for(i = 1, ixp = ix; i <= *n; i++ , ixp+=(*incx))
     *ixp *= a;
 };
@@ -113,9 +113,9 @@ extern "C" int dscal_(long* n, double* da, double* ix, long* incx)
 extern "C"  int  dcopy_(long* n, double* ix, long* incx, double* iy, long* incy)
 {
 
-    register double* ixp;
-    register double* iyp;
-    register long i;
+    double* ixp;
+    double* iyp;
+    long i;
     for(i = 1, ixp = ix, iyp = iy; i <= *n; i++, ixp+=(*incx), iyp+=(*incy))
     *iyp = *ixp;
 
@@ -125,10 +125,10 @@ extern "C"  int  dcopy_(long* n, double* ix, long* incx, double* iy, long* incy)
 /*
 extern "C" int daxpy_(long* n, double* da, double* ix, long* incx, double* iy, long* incy)
 {
-    register double* ixp;
-    register double* iyp;
-    register double a = *da;
-    register long i;
+    double* ixp;
+    double* iyp;
+    double a = *da;
+    long i;
     for(i = 1, ixp = ix, iyp = iy; i  <= *n;i++, ixp+=(*incx), iyp+=(*incy))
         *iyp += a*(*ixp);
 };

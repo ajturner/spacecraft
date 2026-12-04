@@ -278,7 +278,7 @@ void  CAMdataHandler::allocateData(long size, int dType)
     switch(dType)
     {
     case  CAMType::typeInt :
-    register int* idataP;
+    int* idataP;
 #ifdef __NO_BLAS__
     for(idataP = (int*)dataPointer; idataP < (int*)dataPointer + size; idataP++)
      *(idataP) = 0;
@@ -289,7 +289,7 @@ void  CAMdataHandler::allocateData(long size, int dType)
     break;
 
     case  CAMType::typeLong :
-    register long* ldataP;
+    long* ldataP;
 #ifdef __NO_BLAS__
     for(ldataP = (long*)dataPointer; ldataP < (long*)dataPointer + size; ldataP++)
      *(ldataP) = 0;
@@ -300,7 +300,7 @@ void  CAMdataHandler::allocateData(long size, int dType)
     break;
 
     case  CAMType::typeFloat :
-    register  float* fdataP;
+    float* fdataP;
 #ifdef __NO_BLAS__
     for(fdataP = (float*)dataPointer; fdataP < (float*)dataPointer + size; fdataP++)
      *(fdataP) = 0.0;
@@ -311,7 +311,7 @@ void  CAMdataHandler::allocateData(long size, int dType)
     break;
 
     case  CAMType::typeDouble :
-    register double* ddataP;
+    double* ddataP;
 #ifdef __NO_BLAS__
     for(ddataP = (double*)dataPointer; ddataP < (double*)dataPointer + size; ddataP++)
      *(ddataP) = 0.0;
@@ -343,7 +343,7 @@ void  CAMdataHandler::copyData(long Size, void* dataP)
     switch(dataType)
     {
     case  CAMType::typeInt :
-    register int* idataP; register  int* inIdataP;
+    int* idataP; int* inIdataP;
 #ifdef __NO_BLAS__
     for(idataP = (int*)dataPointer, inIdataP = (int*)dataP;
     idataP < (int*)dataPointer + Size; idataP++, inIdataP++)
@@ -357,7 +357,7 @@ void  CAMdataHandler::copyData(long Size, void* dataP)
     break;
 
     case  CAMType::typeLong :
-    register long* ldataP; register  long* inLdataP;
+    long* ldataP; long* inLdataP;
 #ifdef __NO_BLAS__
     for(ldataP = (long*)dataPointer, inLdataP = (long*)dataP;
     ldataP < (long*)dataPointer + Size; ldataP++, inLdataP++)
@@ -371,7 +371,7 @@ void  CAMdataHandler::copyData(long Size, void* dataP)
     break;
 
     case  CAMType::typeFloat :
-    register float* fdataP;  register float*  inFdataP;
+    float* fdataP;  float*  inFdataP;
 #ifdef __NO_BLAS__
     for(fdataP = (float*)dataPointer, inFdataP = (float*)dataP;
     fdataP < (float*)dataPointer + Size; fdataP++, inFdataP++)
@@ -385,7 +385,7 @@ void  CAMdataHandler::copyData(long Size, void* dataP)
     break;
 
     case  CAMType::typeDouble :
-    register double* ddataP;  register double* inDdataP;
+    double* ddataP;  double* inDdataP;
 #ifdef __NO_BLAS__
     for(ddataP = (double*)dataPointer, inDdataP = (double*)dataP;
     ddataP < (double*)dataPointer + Size; ddataP++, inDdataP++)
